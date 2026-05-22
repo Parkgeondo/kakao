@@ -20,7 +20,7 @@ export interface KananaViewerHandle {
 // 모델 크기(maxDim) 대비 비율. 캐릭터가 화면 밖으로 나가면 RADIUS를 줄이세요.
 const WALK_RADIUS_FACTOR = 0.9   // 원점에서 최대로 멀어지는 거리
 const WALK_SPEED_FACTOR = 0.3     // 초당 이동 거리
-const TURN_SPEED = 7              // 방향 전환 속도 (클수록 빠르게 회전)
+const TURN_SPEED = 3           // 방향 전환 속도 (클수록 빠르게 회전)
 const IDLE_MIN_MS = 3600          // 도착 후 가만히 있는 최소 시간
 const IDLE_MAX_MS = 10800          // 도착 후 가만히 있는 최대 시간
 const IDLE_RETURN_MS = 2000       // 타이핑이 멈춘 뒤 idle 로 돌아가기까지
