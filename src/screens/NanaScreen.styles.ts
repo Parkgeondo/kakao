@@ -23,7 +23,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
   topIcon: {
     background: 'none',
     border: 'none',
-    padding: 8,
+    padding: 4,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',

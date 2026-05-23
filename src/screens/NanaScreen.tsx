@@ -3,6 +3,9 @@ import { sendMessageToNana, isGeminiConfigured } from '../services/gemini'
 import { nanaStyles as s } from './NanaScreen.styles'
 import KananaViewer, { KananaViewerHandle } from './KananaViewer'
 import micButtonIcon from '../components/buttons/mic_Button.svg'
+import drawingIcon from '../components/icons/header/drawing.svg'
+import alarmIcon from '../components/icons/header/alarm.svg'
+import menuIcon from '../components/icons/header/menu.svg'
 
 interface NanaMessage {
   id: string
@@ -20,7 +23,33 @@ export default function NanaScreen() {
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const kananaRef = useRef<KananaViewerHandle>(null)
+  const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const configured = isGeminiConfigured()
+
+  // 입력창이 포커스된 동안 listen 애니메이션 유지 + 카메라 줌인
+  const handleInputFocus = () => {
+    kananaRef.current?.notifyTyping()
+    kananaRef.current?.setFocusZoom(true)
+    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current)
+    typingIntervalRef.current = setInterval(() => {
+      kananaRef.current?.notifyTyping()
+    }, 1000)
+  }
+
+  const handleInputBlur = () => {
+    kananaRef.current?.setFocusZoom(false)
+    kananaRef.current?.notifyBlur()
+    if (typingIntervalRef.current) {
+      clearInterval(typingIntervalRef.current)
+      typingIntervalRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current)
+    }
+  }, [])
 
   // 메인 화면에 표시할 마지막 나나(또는 그리팅) 메시지
   const latestDisplay = [...messages]
@@ -155,26 +184,13 @@ export default function NanaScreen() {
       <div style={s.topBar}>
         <div style={{ flex: 1 }} />
         <button style={s.topIcon} aria-label="작성">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5b6b8a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-          </svg>
+          <img src={drawingIcon} alt="" width={30} height={30} />
         </button>
         <button style={s.topIcon} aria-label="알림">
-          <div style={{ position: 'relative' }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5b6b8a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-            <div style={s.notiDot} />
-          </div>
+          <img src={alarmIcon} alt="" width={30} height={30} />
         </button>
         <button style={s.topIcon} aria-label="메뉴">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5b6b8a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
+          <img src={menuIcon} alt="" width={30} height={30} />
         </button>
       </div>
 
@@ -248,10 +264,9 @@ export default function NanaScreen() {
           <input
             style={s.input}
             value={input}
-            onChange={(e) => {
-              setInput(e.target.value)
-              kananaRef.current?.notifyTyping()
-            }}
+            onChange={(e) => setInput(e.target.value)}
+            onFocus={handleInputFocus}
+            onBlur={handleInputBlur}
             onKeyDown={handleKeyDown}
             placeholder={configured ? '' : 'API 키를 설정해주세요'}
             disabled={AIIsTyping}
@@ -316,10 +331,9 @@ export default function NanaScreen() {
             <input
               style={s.input}
               value={input}
-              onChange={(e) => {
-                setInput(e.target.value)
-                kananaRef.current?.notifyTyping()
-              }}
+              onChange={(e) => setInput(e.target.value)}
+              onFocus={handleInputFocus}
+              onBlur={handleInputBlur}
               onKeyDown={handleKeyDown}
               placeholder={configured ? '' : 'API 키를 설정해주세요'}
               disabled={AIIsTyping}

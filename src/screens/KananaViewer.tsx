@@ -7,14 +7,25 @@ import React, {
   Suspense,
 } from 'react'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
-import { OrbitControls, useGLTF, useAnimations } from '@react-three/drei'
+import {
+  OrbitControls,
+  useGLTF,
+  useAnimations,
+  useTexture,
+} from '@react-three/drei'
 import * as THREE from 'three'
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export interface KananaViewerHandle {
   notifyTyping: () => void
+  /** 입력창 blur 시 호출 — BLUR_RETURN_MS 후 listen → idle 로 복귀 */
+  notifyBlur: () => void
+  /** 입력창 포커스 동안 카메라를 캐릭터 쪽으로 줌인(true) / 해제 시 원위치(false) */
+  setFocusZoom: (active: boolean) => void
 }
+
+const KANANA_MODEL_URL = `${import.meta.env.BASE_URL}kanana_character.glb`
 
 // ── Tunables ──────────────────────────────────────────────────────────────────
 // 모델 크기(maxDim) 대비 비율. 캐릭터가 화면 밖으로 나가면 RADIUS를 줄이세요.
@@ -23,12 +34,32 @@ const WALK_SPEED_FACTOR = 0.3     // 초당 이동 거리
 const TURN_SPEED = 3           // 방향 전환 속도 (클수록 빠르게 회전)
 const IDLE_MIN_MS = 3600          // 도착 후 가만히 있는 최소 시간
 const IDLE_MAX_MS = 10800          // 도착 후 가만히 있는 최대 시간
-const IDLE_RETURN_MS = 2000       // 타이핑이 멈춘 뒤 idle 로 돌아가기까지
+const IDLE_RETURN_MS = 2000       // 포커스 유지 중 listen 을 지속시키는 keepalive 시간
+const BLUR_RETURN_MS = 500       // 입력창 blur 후 listen → idle 로 돌아가기까지 (ms)
 const FADE = 0.15                 // 애니메이션 크로스페이드 시간
 // 캐릭터가 뒷걸음질(문워크) 치면 아래를 Math.PI 로 바꾸세요.
 const FACING_OFFSET = 0
 // 카메라가 캐릭터를 따라가는 느림 정도 (0~1). 클수록 더 천천히/느슨하게 따라감.
 const CAMERA_FOLLOW_DAMPING = 0.5
+// 입력창 포커스 시 카메라가 캐릭터로 줌인하는 거리 배수 (1=그대로, 작을수록 가까이)
+const CAMERA_FOCUS_ZOOM = 0.6
+// 줌인/줌아웃 애니메이션 감쇠 (0~1). 작을수록 빠르게 도달.
+const CAMERA_ZOOM_DAMPING = 0.02
+
+// ── Floor texture (방식 B: 바닥에 고정, 캐릭터 주변만 부드럽게 노출) ─────────────
+// 텍스처 이미지(src/texture/texture.png)를 월드에 고정해서 깔고,
+// 캐릭터 주변 원형 영역만 보이게, 가장자리는 smoothstep 으로 페이드아웃한다.
+const FLOOR_TEXTURE_URL = new URL('../texture/texture.png', import.meta.url).href
+const FLOOR_SIZE_FACTOR = 12       // 바닥 평면 크기 (maxDim 대비)
+const FLOOR_TILE = 6              // 텍스처 반복(타일) 횟수
+const FLOOR_REVEAL_RADIUS = 0.8   // 캐릭터 주변 또렷하게 보이는 반경 (maxDim 대비)
+const FLOOR_FADE_WIDTH = 0.7      // 가장자리 페이드아웃 구간 너비 (maxDim 대비)
+const FLOOR_Y = -0.02             // 바닥 높이 (그림자 평면 살짝 아래)
+// 텍스처 룩 보정 (톤매핑은 건드리지 않고 셰이더 단계에서만 보정)
+const FLOOR_BRIGHTNESS = 200.2      // 밝기 배수 (클수록 밝게)
+const FLOOR_TINT = '#00a2ff'      // 입힐 파란 색조
+const FLOOR_TINT_AMOUNT = 1    // 색조를 섞는 정도 (0=원본, 1=완전히 파랑)
+const FLOOR_OPACITY = 0.1        // 바닥 전체 불투명도 (0=완전 투명, 1=불투명)
 
 // 최단 경로로 각도를 보간
 function lerpAngle(current: number, target: number, t: number): number {
@@ -42,15 +73,28 @@ function lerpAngle(current: number, target: number, t: number): number {
 
 type Mode = 'idle' | 'walking' | 'listen'
 
+// KananaModel ↔ FloorTexture 가 공유하는 상태
+type SharedState = {
+  charPos: THREE.Vector2  // 캐릭터의 월드 XZ 위치
+  maxDim: number          // 모델 최대 치수
+  ready: boolean          // maxDim 계산 완료 여부
+}
+
 function KananaModel({
   controlsRef,
   animNotifyRef,
+  animBlurRef,
+  sharedRef,
+  focusActiveRef,
 }: {
   controlsRef: React.MutableRefObject<any>
   animNotifyRef: React.MutableRefObject<(() => void) | null>
+  animBlurRef: React.MutableRefObject<(() => void) | null>
+  sharedRef: React.MutableRefObject<SharedState>
+  focusActiveRef: React.MutableRefObject<boolean>
 }) {
   const groupRef = useRef<THREE.Group>(null)
-  const { scene, animations } = useGLTF('/kanana_character.glb')
+  const { scene, animations } = useGLTF(KANANA_MODEL_URL)
   const { actions, mixer } = useAnimations(animations, groupRef)
   const { camera } = useThree()
 
@@ -61,6 +105,8 @@ function KananaModel({
   const walkSpeed = useRef(0.5)
   // 카메라가 부드럽게 쫓아가는 현재 추적 지점 (캐릭터의 XZ)
   const camFollow = useRef(new THREE.Vector2(0, 0))
+  // 포커스 줌 상태: t(0=평소,1=줌인), savedDist(줌 시작 시점 카메라 거리)
+  const zoomState = useRef({ t: 0, savedDist: 0, captured: false })
 
   // 현재 재생 중인 애니메이션 액션들
   const animRef = useRef<{
@@ -137,6 +183,10 @@ function KananaModel({
     walkSpeed.current = maxDim * WALK_SPEED_FACTOR
     camFollow.current.set(0, 0)
 
+    // 바닥 텍스처 컴포넌트가 크기/반경을 맞출 수 있도록 공유
+    sharedRef.current.maxDim = maxDim
+    sharedRef.current.ready = true
+
     if (controlsRef.current) {
       controlsRef.current.target.set(0, size.y * 0.5, 0)
       controlsRef.current.update()
@@ -165,7 +215,7 @@ function KananaModel({
       setTimeout(() => setOffsetY(0), 100)
     }, 4000)
     return () => clearInterval(id)
-  }, [scene, camera, controlsRef])
+  }, [scene, camera, controlsRef, sharedRef])
 
   // ── Animation setup: idle / walking / listen state machine ────────────────
   useEffect(() => {
@@ -218,6 +268,12 @@ function KananaModel({
       }
     }
 
+    // 입력창 blur 시 BLUR_RETURN_MS 후 listen → idle 로 복귀
+    function notifyBlur() {
+      if (returnTimer) clearTimeout(returnTimer)
+      returnTimer = setTimeout(returnToIdle, BLUR_RETURN_MS)
+    }
+
     // 'Idle to listen' 이 끝나면 'listen' 루프 재생
     const onFinished = (e: THREE.Event) => {
       const ev = e as unknown as { action: THREE.AnimationAction }
@@ -231,13 +287,15 @@ function KananaModel({
     }
     mixer.addEventListener('finished', onFinished as any)
     animNotifyRef.current = notifyTyping
+    animBlurRef.current = notifyBlur
 
     return () => {
       mixer.removeEventListener('finished', onFinished as any)
       if (returnTimer) clearTimeout(returnTimer)
       animNotifyRef.current = null
+      animBlurRef.current = null
     }
-  }, [actions, mixer, animNotifyRef, crossfade])
+  }, [actions, mixer, animNotifyRef, animBlurRef, crossfade])
 
   // ── Per-frame: random wandering + camera follow ───────────────────────────
   useFrame((_, rawDelta) => {
@@ -296,6 +354,9 @@ function KananaModel({
     g.position.x = baseOffset.current.x + b.pos.x
     g.position.z = baseOffset.current.z + b.pos.y
 
+    // 바닥 텍스처의 노출 창이 따라올 수 있도록 캐릭터 월드 위치를 공유
+    sharedRef.current.charPos.set(g.position.x, g.position.z)
+
     // 4) 카메라가 캐릭터를 천천히 따라감 (X/Z 만, Y 는 고정)
     //    추적 지점을 캐릭터 위치로 보간하고, 그 이동량만큼
     //    카메라와 OrbitControls 타깃을 함께 옮긴다 → 사용자의 회전(orbit) 유지
@@ -312,6 +373,32 @@ function KananaModel({
       camera.position.z += dz
       ctrl.target.x += dx
       ctrl.target.z += dz
+
+      // 5) 입력창 포커스 시 카메라를 캐릭터 쪽으로 줌인, 해제 시 원래 거리로 복귀
+      const zs = zoomState.current
+      const focusing = focusActiveRef.current
+      if (focusing && !zs.captured) {
+        // 줌인 시작 시점의 카메라-타깃 거리를 기억해 둔다
+        zs.savedDist = camera.position.distanceTo(ctrl.target)
+        zs.captured = true
+      }
+      if (!focusing) zs.captured = false
+      zs.t = THREE.MathUtils.lerp(
+        zs.t,
+        focusing ? 1 : 0,
+        1 - Math.pow(CAMERA_ZOOM_DAMPING, delta)
+      )
+      if ((focusing || zs.t > 0.001) && zs.savedDist > 0) {
+        const offset = camera.position.clone().sub(ctrl.target)
+        const len = offset.length()
+        if (len > 1e-4) {
+          const wantLen =
+            zs.savedDist * (1 - zs.t * (1 - CAMERA_FOCUS_ZOOM))
+          offset.multiplyScalar(wantLen / len)
+          camera.position.copy(ctrl.target).add(offset)
+        }
+      }
+
       ctrl.update()
     }
   })
@@ -319,14 +406,119 @@ function KananaModel({
   return <primitive ref={groupRef} object={scene} />
 }
 
+// ── Floor: 월드 고정 텍스처 + 캐릭터를 따라가는 부드러운 노출 창 ────────────────
+
+function FloorTexture({
+  sharedRef,
+}: {
+  sharedRef: React.MutableRefObject<SharedState>
+}) {
+  const meshRef = useRef<THREE.Mesh>(null)
+  const texture = useTexture(FLOOR_TEXTURE_URL)
+
+  // 셰이더에 주입할 uniform (캐릭터 위치 + 노출 반경)
+  const uniforms = useRef({
+    uCharPos: { value: new THREE.Vector2(0, 0) },
+    uInner: { value: 1 },
+    uOuter: { value: 2 },
+    uBrightness: { value: FLOOR_BRIGHTNESS },
+    uTint: { value: new THREE.Color(FLOOR_TINT).convertSRGBToLinear() },
+    uTintAmount: { value: FLOOR_TINT_AMOUNT },
+    uOpacity: { value: FLOOR_OPACITY },
+  })
+
+  // 텍스처 반복(타일)/색공간 설정
+  useEffect(() => {
+    texture.wrapS = THREE.RepeatWrapping
+    texture.wrapT = THREE.RepeatWrapping
+    texture.repeat.set(FLOOR_TILE, FLOOR_TILE)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 8
+    texture.needsUpdate = true
+  }, [texture])
+
+  // MeshBasicMaterial 셰이더에 거리 기반 알파(부드러운 페이드아웃)를 주입
+  const handleBeforeCompile = useCallback((shader: any) => {
+    shader.uniforms.uCharPos = uniforms.current.uCharPos
+    shader.uniforms.uInner = uniforms.current.uInner
+    shader.uniforms.uOuter = uniforms.current.uOuter
+    shader.uniforms.uBrightness = uniforms.current.uBrightness
+    shader.uniforms.uTint = uniforms.current.uTint
+    shader.uniforms.uTintAmount = uniforms.current.uTintAmount
+    shader.uniforms.uOpacity = uniforms.current.uOpacity
+
+    // 정점: 바닥의 월드 좌표를 프래그먼트로 전달
+    shader.vertexShader =
+      'varying vec3 vFloorWorld;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n  vFloorWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      )
+
+    // 프래그먼트: 캐릭터와의 거리로 알파를 부드럽게 깎아냄
+    shader.fragmentShader =
+      'uniform vec2 uCharPos;\nuniform float uInner;\nuniform float uOuter;\n' +
+      'uniform float uBrightness;\nuniform vec3 uTint;\nuniform float uTintAmount;\n' +
+      'uniform float uOpacity;\n' +
+      'varying vec3 vFloorWorld;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        [
+          '#include <map_fragment>',
+          '// 밝기 보정 + 파란 색조 입히기',
+          'diffuseColor.rgb *= uBrightness;',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTintAmount);',
+          '// 캐릭터 주변만 부드럽게 노출',
+          'float floorDist = distance(vFloorWorld.xz, uCharPos);',
+          'float floorAlpha = 1.0 - smoothstep(uInner, uOuter, floorDist);',
+          'diffuseColor.a *= floorAlpha * uOpacity;',
+        ].join('\n')
+      )
+  }, [])
+
+  // 매 프레임: 캐릭터 위치 추적 + 모델 크기에 맞춰 평면 크기/반경 갱신
+  useFrame(() => {
+    const s = sharedRef.current
+    uniforms.current.uCharPos.value.copy(s.charPos)
+    if (s.ready && meshRef.current) {
+      const size = s.maxDim * FLOOR_SIZE_FACTOR
+      meshRef.current.scale.set(size, size, 1)
+      uniforms.current.uInner.value = s.maxDim * FLOOR_REVEAL_RADIUS
+      uniforms.current.uOuter.value =
+        s.maxDim * (FLOOR_REVEAL_RADIUS + FLOOR_FADE_WIDTH)
+    }
+  })
+
+  return (
+    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial
+        map={texture}
+        transparent
+        depthWrite={false}
+        onBeforeCompile={handleBeforeCompile}
+      />
+    </mesh>
+  )
+}
+
 // ── Scene: lights + shadow ground + model + orbit controls ────────────────────
 
 function KananaScene({
   animNotifyRef,
+  animBlurRef,
+  focusActiveRef,
 }: {
   animNotifyRef: React.MutableRefObject<(() => void) | null>
+  animBlurRef: React.MutableRefObject<(() => void) | null>
+  focusActiveRef: React.MutableRefObject<boolean>
 }) {
   const controlsRef = useRef<any>(null)
+  const sharedRef = useRef<SharedState>({
+    charPos: new THREE.Vector2(0, 0),
+    maxDim: 1,
+    ready: false,
+  })
 
   return (
     <>
@@ -356,7 +548,14 @@ function KananaScene({
       </mesh>
 
       <Suspense fallback={null}>
-        <KananaModel controlsRef={controlsRef} animNotifyRef={animNotifyRef} />
+        <KananaModel
+          controlsRef={controlsRef}
+          animNotifyRef={animNotifyRef}
+          animBlurRef={animBlurRef}
+          sharedRef={sharedRef}
+          focusActiveRef={focusActiveRef}
+        />
+        <FloorTexture sharedRef={sharedRef} />
       </Suspense>
 
       <OrbitControls
@@ -369,14 +568,20 @@ function KananaScene({
   )
 }
 
-// ── Exported component ────────────────────────────────────────────────────────
+// ── Exported component ───────────────────────────────────────
 
 const KananaViewer = forwardRef<KananaViewerHandle>(
   (_, ref) => {
     const animNotifyRef = useRef<(() => void) | null>(null)
+    const animBlurRef = useRef<(() => void) | null>(null)
+    const focusActiveRef = useRef(false)
 
     useImperativeHandle(ref, () => ({
       notifyTyping: () => animNotifyRef.current?.(),
+      notifyBlur: () => animBlurRef.current?.(),
+      setFocusZoom: (active: boolean) => {
+        focusActiveRef.current = active
+      },
     }))
 
     return (
@@ -391,7 +596,11 @@ const KananaViewer = forwardRef<KananaViewerHandle>(
         }}
         style={{ width: '100%', height: '100%' }}
       >
-        <KananaScene animNotifyRef={animNotifyRef} />
+        <KananaScene
+          animNotifyRef={animNotifyRef}
+          animBlurRef={animBlurRef}
+          focusActiveRef={focusActiveRef}
+        />
       </Canvas>
     )
   }
@@ -401,5 +610,6 @@ KananaViewer.displayName = 'KananaViewer'
 
 export default KananaViewer
 
-// Warm-up: begin fetching the model as soon as this module is imported
-useGLTF.preload('/kanana_character.glb')
+// Warm-up: begin fetching the model + floor texture as soon as this module loads
+useGLTF.preload(KANANA_MODEL_URL)
+useTexture.preload(FLOOR_TEXTURE_URL)
