@@ -4,14 +4,18 @@ import React, {
   useRef,
   useEffect,
   useCallback,
+  useState,
   Suspense,
 } from 'react'
+import { motion } from 'framer-motion'
+import { characterHeadBubble } from '../animations/variants'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import {
   OrbitControls,
   useGLTF,
   useAnimations,
   useTexture,
+  Html,
 } from '@react-three/drei'
 import * as THREE from 'three'
 
@@ -23,6 +27,8 @@ export interface KananaViewerHandle {
   notifyBlur: () => void
   /** 입력창 포커스 동안 카메라를 캐릭터 쪽으로 줌인(true) / 해제 시 원위치(false) */
   setFocusZoom: (active: boolean) => void
+  /** Gemini 응답 로딩 중(true) thinking 애니메이션 재생 / 종료 시(false) 복귀 */
+  setThinking: (active: boolean) => void
 }
 
 const KANANA_MODEL_URL = `${import.meta.env.BASE_URL}kanana_character.glb`
@@ -37,6 +43,7 @@ const IDLE_MAX_MS = 10800          // 도착 후 가만히 있는 최대 시간
 const IDLE_RETURN_MS = 2000       // 포커스 유지 중 listen 을 지속시키는 keepalive 시간
 const BLUR_RETURN_MS = 500       // 입력창 blur 후 listen → idle 로 돌아가기까지 (ms)
 const FADE = 0.15                 // 애니메이션 크로스페이드 시간
+const THINKING_FADE = 0.3         // thinking 으로 전환하는 크로스페이드 시간 (클수록 느리게)
 // 캐릭터가 뒷걸음질(문워크) 치면 아래를 Math.PI 로 바꾸세요.
 const FACING_OFFSET = 0
 // 카메라가 캐릭터를 따라가는 느림 정도 (0~1). 클수록 더 천천히/느슨하게 따라감.
@@ -45,11 +52,17 @@ const CAMERA_FOLLOW_DAMPING = 0.5
 const CAMERA_FOCUS_ZOOM = 0.6
 // 줌인/줌아웃 애니메이션 감쇠 (0~1). 작을수록 빠르게 도달.
 const CAMERA_ZOOM_DAMPING = 0.02
+// 머리 위 HTML 말풍선이 머리 끝에서 떨어진 높이 (maxDim 대비)
+const HEAD_BUBBLE_HEIGHT = 0.18
 
 // ── Floor texture (방식 B: 바닥에 고정, 캐릭터 주변만 부드럽게 노출) ─────────────
 // 텍스처 이미지(src/texture/texture.png)를 월드에 고정해서 깔고,
 // 캐릭터 주변 원형 영역만 보이게, 가장자리는 smoothstep 으로 페이드아웃한다.
 const FLOOR_TEXTURE_URL = new URL('../texture/texture.png', import.meta.url).href
+const HEAD_BUBBLE_URL = new URL(
+  '../components/backgroundImage/bubble.png',
+  import.meta.url,
+).href
 const FLOOR_SIZE_FACTOR = 12       // 바닥 평면 크기 (maxDim 대비)
 const FLOOR_TILE = 6              // 텍스처 반복(타일) 횟수
 const FLOOR_REVEAL_RADIUS = 0.8   // 캐릭터 주변 또렷하게 보이는 반경 (maxDim 대비)
@@ -71,7 +84,7 @@ function lerpAngle(current: number, target: number, t: number): number {
 
 // ── Model: loads GLB, random wandering + listen state machine + UV blink ──────
 
-type Mode = 'idle' | 'walking' | 'listen'
+type Mode = 'idle' | 'walking' | 'listen' | 'thinking'
 
 // KananaModel ↔ FloorTexture 가 공유하는 상태
 type SharedState = {
@@ -86,12 +99,16 @@ function KananaModel({
   animBlurRef,
   sharedRef,
   focusActiveRef,
+  thinkingActiveRef,
+  thinkingActive,
 }: {
   controlsRef: React.MutableRefObject<any>
   animNotifyRef: React.MutableRefObject<(() => void) | null>
   animBlurRef: React.MutableRefObject<(() => void) | null>
   sharedRef: React.MutableRefObject<SharedState>
   focusActiveRef: React.MutableRefObject<boolean>
+  thinkingActiveRef: React.MutableRefObject<boolean>
+  thinkingActive: boolean
 }) {
   const groupRef = useRef<THREE.Group>(null)
   const { scene, animations } = useGLTF(KANANA_MODEL_URL)
@@ -107,6 +124,11 @@ function KananaModel({
   const camFollow = useRef(new THREE.Vector2(0, 0))
   // 포커스 줌 상태: t(0=평소,1=줌인), savedDist(줌 시작 시점 카메라 거리)
   const zoomState = useRef({ t: 0, savedDist: 0, captured: false })
+  // thinking 모드 진입/이탈 감지를 위한 직전 값
+  const prevThinkingRef = useRef(false)
+  // 머리 위 말풍선 앵커 그룹 / DOM / 머리 높이
+  const headAnchorRef = useRef<THREE.Group>(null)
+  const headTopY = useRef(1)
 
   // 현재 재생 중인 애니메이션 액션들
   const animRef = useRef<{
@@ -114,8 +136,16 @@ function KananaModel({
     walk: THREE.AnimationAction | null
     toListen: THREE.AnimationAction | null
     listen: THREE.AnimationAction | null
+    thinking: THREE.AnimationAction | null
     current: THREE.AnimationAction | null
-  }>({ idle: null, walk: null, toListen: null, listen: null, current: null })
+  }>({
+    idle: null,
+    walk: null,
+    toListen: null,
+    listen: null,
+    thinking: null,
+    current: null,
+  })
 
   // 보행/행동 상태
   const behavior = useRef<{
@@ -187,6 +217,9 @@ function KananaModel({
     sharedRef.current.maxDim = maxDim
     sharedRef.current.ready = true
 
+    // 머리 위 말풍선 앵커 높이 = 머리 끝 + 약간 위
+    headTopY.current = box.max.y + maxDim * HEAD_BUBBLE_HEIGHT
+
     if (controlsRef.current) {
       controlsRef.current.target.set(0, size.y * 0.5, 0)
       controlsRef.current.update()
@@ -223,11 +256,13 @@ function KananaModel({
     const walk = actions['walking'] ?? null
     const toListen = actions['Idle to listen'] ?? null
     const listen = actions['listen'] ?? null
+    const thinking = actions['thinking'] ?? null
 
     animRef.current.idle = idle
     animRef.current.walk = walk
     animRef.current.toListen = toListen
     animRef.current.listen = listen
+    animRef.current.thinking = thinking
     animRef.current.current = null
 
     if (!idle) {
@@ -254,6 +289,8 @@ function KananaModel({
     }
 
     function notifyTyping() {
+      // thinking(응답 로딩) 중에는 listen 으로 전환하지 않음
+      if (thinkingActiveRef.current) return
       if (returnTimer) clearTimeout(returnTimer)
       returnTimer = setTimeout(returnToIdle, IDLE_RETURN_MS)
       const b = behavior.current
@@ -305,6 +342,27 @@ function KananaModel({
     const delta = Math.min(rawDelta, 0.05) // 탭 비활성화 후 큰 점프 방지
     const now = performance.now()
 
+    // 0) thinking(Gemini 응답 로딩) 모드 진입/이탈 감지
+    if (thinkingActiveRef.current !== prevThinkingRef.current) {
+      prevThinkingRef.current = thinkingActiveRef.current
+      if (thinkingActiveRef.current) {
+        // 로딩 시작 → thinking 재생 (클립이 있을 때만)
+        if (animRef.current.thinking) {
+          b.mode = 'thinking'
+          crossfade(animRef.current.thinking, true, THINKING_FADE)
+        }
+      } else if (focusActiveRef.current && animRef.current.listen) {
+        // 로딩 종료 + 입력창 포커스 중 → listen 으로
+        b.mode = 'listen'
+        crossfade(animRef.current.listen, true, FADE)
+      } else {
+        // 로딩 종료 → idle 로
+        b.mode = 'idle'
+        b.nextActionAt = now + 800
+        crossfade(animRef.current.idle, true, 0.4)
+      }
+    }
+
     // 1) 방향(facing) 갱신
     //  - walking: 이동 방향을 바라봄
     //  - listen : 카메라(사용자)를 바라봄
@@ -316,7 +374,7 @@ function KananaModel({
       if (dx !== 0 || dz !== 0) {
         desiredFacing = Math.atan2(dx, dz) + FACING_OFFSET
       }
-    } else if (b.mode === 'listen') {
+    } else if (b.mode === 'listen' || b.mode === 'thinking') {
       desiredFacing = 0
     }
     b.facing = lerpAngle(b.facing, desiredFacing, Math.min(1, TURN_SPEED * delta))
@@ -357,6 +415,11 @@ function KananaModel({
     // 바닥 텍스처의 노출 창이 따라올 수 있도록 캐릭터 월드 위치를 공유
     sharedRef.current.charPos.set(g.position.x, g.position.z)
 
+    // 머리 위 말풍선 앵커를 캐릭터 머리 위치로 이동 + 로딩 중에만 표시
+    const anchor = headAnchorRef.current
+    if (anchor) {
+      anchor.position.set(g.position.x, headTopY.current, g.position.z)
+    }
     // 4) 카메라가 캐릭터를 천천히 따라감 (X/Z 만, Y 는 고정)
     //    추적 지점을 캐릭터 위치로 보간하고, 그 이동량만큼
     //    카메라와 OrbitControls 타깃을 함께 옮긴다 → 사용자의 회전(orbit) 유지
@@ -403,7 +466,31 @@ function KananaModel({
     }
   })
 
-  return <primitive ref={groupRef} object={scene} />
+  return (
+    <>
+      <primitive ref={groupRef} object={scene} />
+
+      {/* 캐릭터 머리 위 HTML 말풍선 (응답 로딩 중에만 표시, 머리를 따라다님) */}
+      <group ref={headAnchorRef}>
+        <Html center style={{ pointerEvents: 'none' }} zIndexRange={[20, 0]}>
+          <motion.img
+            src={HEAD_BUBBLE_URL}
+            alt=""
+            draggable={false}
+            variants={characterHeadBubble}
+            initial="initial"
+            animate={thinkingActive ? 'animate' : 'initial'}
+            style={{
+              display: 'block',
+              width: 'auto',
+              overflow: 'hidden',
+              pointerEvents: 'none',
+            }}
+          />
+        </Html>
+      </group>
+    </>
+  )
 }
 
 // ── Floor: 월드 고정 텍스처 + 캐릭터를 따라가는 부드러운 노출 창 ────────────────
@@ -508,10 +595,14 @@ function KananaScene({
   animNotifyRef,
   animBlurRef,
   focusActiveRef,
+  thinkingActiveRef,
+  thinkingActive,
 }: {
   animNotifyRef: React.MutableRefObject<(() => void) | null>
   animBlurRef: React.MutableRefObject<(() => void) | null>
   focusActiveRef: React.MutableRefObject<boolean>
+  thinkingActiveRef: React.MutableRefObject<boolean>
+  thinkingActive: boolean
 }) {
   const controlsRef = useRef<any>(null)
   const sharedRef = useRef<SharedState>({
@@ -554,6 +645,8 @@ function KananaScene({
           animBlurRef={animBlurRef}
           sharedRef={sharedRef}
           focusActiveRef={focusActiveRef}
+          thinkingActiveRef={thinkingActiveRef}
+          thinkingActive={thinkingActive}
         />
         <FloorTexture sharedRef={sharedRef} />
       </Suspense>
@@ -575,12 +668,18 @@ const KananaViewer = forwardRef<KananaViewerHandle>(
     const animNotifyRef = useRef<(() => void) | null>(null)
     const animBlurRef = useRef<(() => void) | null>(null)
     const focusActiveRef = useRef(false)
+    const thinkingActiveRef = useRef(false)
+    const [thinkingActive, setThinkingActive] = useState(false)
 
     useImperativeHandle(ref, () => ({
       notifyTyping: () => animNotifyRef.current?.(),
       notifyBlur: () => animBlurRef.current?.(),
       setFocusZoom: (active: boolean) => {
         focusActiveRef.current = active
+      },
+      setThinking: (active: boolean) => {
+        thinkingActiveRef.current = active
+        setThinkingActive(active)
       },
     }))
 
@@ -600,6 +699,8 @@ const KananaViewer = forwardRef<KananaViewerHandle>(
           animNotifyRef={animNotifyRef}
           animBlurRef={animBlurRef}
           focusActiveRef={focusActiveRef}
+          thinkingActiveRef={thinkingActiveRef}
+          thinkingActive={thinkingActive}
         />
       </Canvas>
     )

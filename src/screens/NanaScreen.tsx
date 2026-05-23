@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { sendMessageToNana, isGeminiConfigured } from '../services/gemini'
 import { nanaStyles as s } from './NanaScreen.styles'
 import KananaViewer, { KananaViewerHandle } from './KananaViewer'
+import InputBar from '../components/InputBar'
 import micButtonIcon from '../components/buttons/mic_Button.svg'
 import drawingIcon from '../components/icons/header/drawing.svg'
 import alarmIcon from '../components/icons/header/alarm.svg'
@@ -50,6 +51,11 @@ export default function NanaScreen() {
       if (typingIntervalRef.current) clearInterval(typingIntervalRef.current)
     }
   }, [])
+
+  // Gemini 응답 로딩 중에는 thinking 애니메이션 재생
+  useEffect(() => {
+    kananaRef.current?.setThinking(AIIsTyping)
+  }, [AIIsTyping])
 
   // 메인 화면에 표시할 마지막 나나(또는 그리팅) 메시지
   const latestDisplay = [...messages]
@@ -259,34 +265,17 @@ export default function NanaScreen() {
 
       <div style={s.navGradient} />
 
-      <div style={s.inputBar}>
-        <div style={s.inputWrap}>
-          <input
-            style={s.input}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onFocus={handleInputFocus}
-            onBlur={handleInputBlur}
-            onKeyDown={handleKeyDown}
-            placeholder={configured ? '' : 'API 키를 설정해주세요'}
-            disabled={AIIsTyping}
-          />
-          {configured && !input && (
-            <span style={s.fakePlaceholder} aria-hidden>
-              <span style={{ color: '#E01992' }}>@나나</span>
-              <span style={{ color: '#A7A9B5' }}>에게 이야기해보세요</span>
-            </span>
-          )}
-          <button
-            style={{ ...s.micBtn, opacity: AIIsTyping ? 0.5 : 1 }}
-            onClick={sendMessage}
-            disabled={AIIsTyping}
-            aria-label="전송"
-          >
-            <img src={micButtonIcon} alt="전송" width={32} height={32} />
-          </button>
-        </div>
-      </div>
+      <InputBar
+        value={input}
+        onChange={setInput}
+        onFocus={handleInputFocus}
+        onBlur={handleInputBlur}
+        onKeyDown={handleKeyDown}
+        onSend={sendMessage}
+        configured={configured}
+        disabled={AIIsTyping}
+        icon={<img src={micButtonIcon} alt="전송" width={32} height={32} />}
+      />
 
       {/* 자세히 보기 슬라이드 패널 (오른쪽에서 등장) */}
       <div
@@ -326,39 +315,24 @@ export default function NanaScreen() {
           )}
         </div>
 
-        <div style={s.inputBar}>
-          <div style={s.inputWrap}>
-            <input
-              style={s.input}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onFocus={handleInputFocus}
-              onBlur={handleInputBlur}
-              onKeyDown={handleKeyDown}
-              placeholder={configured ? '' : 'API 키를 설정해주세요'}
-              disabled={AIIsTyping}
-            />
-            {configured && !input && (
-              <span style={s.fakePlaceholder} aria-hidden>
-                <span style={{ color: '#E01992' }}>@나나</span>
-                <span style={{ color: '#A7A9B5' }}>에게 이야기해보세요</span>
-              </span>
-            )}
-            <button
-              style={{ ...s.micBtn, opacity: AIIsTyping ? 0.5 : 1 }}
-              onClick={sendMessage}
-              disabled={AIIsTyping}
-              aria-label="전송"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8def" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                <line x1="12" y1="19" x2="12" y2="23" />
-                <line x1="8" y1="23" x2="16" y2="23" />
-              </svg>
-            </button>
-          </div>
-        </div>
+        <InputBar
+          value={input}
+          onChange={setInput}
+          onFocus={handleInputFocus}
+          onBlur={handleInputBlur}
+          onKeyDown={handleKeyDown}
+          onSend={sendMessage}
+          configured={configured}
+          disabled={AIIsTyping}
+          icon={
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8def" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" y1="19" x2="12" y2="23" />
+              <line x1="8" y1="23" x2="16" y2="23" />
+            </svg>
+          }
+        />
       </div>
 
       <style>{`
