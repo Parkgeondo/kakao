@@ -14,6 +14,24 @@ export const springSoft: Transition = {
   mass: 0.9,
 }
 
+/** 말풍선 로딩 점 — y 1↔10 반복, custom 인덱스(0|1|2)로 차등 딜레이 */
+const DOT_BOUNCE_DURATION = 1.45
+const DOT_STAGGER_DELAY = 0.12
+
+export const dotAnition: Variants = {
+  initial: { y: 1 },
+  animate: (i: number) => ({
+    y: [-2, -14, -14, -2, -2],
+    transition: {
+      duration: DOT_BOUNCE_DURATION,
+      repeat: Infinity,
+      ease: 'easeOut',
+      delay: i * DOT_STAGGER_DELAY,
+    },
+  }),
+  exit: { y: 1, transition: { duration: 0.12 } },
+}
+
 /** 짧고 가벼운 ease (퇴장/페이드 등) */
 export const easeQuick: Transition = {
   duration: 0.18,
@@ -22,9 +40,9 @@ export const easeQuick: Transition = {
 
 /** KananaViewer 캐릭터 머리 위 말풍선 (thinking 시 표시) */
 export const characterHeadBubble: Variants = {
-  initial: { height: 0, opacity: 0 },
-  animate: { height: 56, opacity: 1, transition: easeQuick },
-  exit: { height: 0, opacity: 0, transition: easeQuick },
+  initial: { height: 0, opacity: 1 },
+  animate: { height: 0, opacity: 1, transition: easeQuick },
+  exit: { height: 0, opacity: 1, transition: easeQuick },
 }
 
 /** 메시지 버블 등장/퇴장 */

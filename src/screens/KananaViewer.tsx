@@ -8,7 +8,7 @@ import React, {
   Suspense,
 } from 'react'
 import { motion } from 'framer-motion'
-import { characterHeadBubble } from '../animations/variants'
+import { characterHeadBubble, dotAnition } from '../animations/variants'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import {
   OrbitControls,
@@ -63,6 +63,12 @@ const HEAD_BUBBLE_URL = new URL(
   '../components/backgroundImage/bubble.png',
   import.meta.url,
 ).href
+
+const HEAD_BUBBLE_LABEL_STYLE: React.CSSProperties = {
+  display: 'flex',
+  zIndex: 1,
+  gap: 8,
+}
 const FLOOR_SIZE_FACTOR = 12       // 바닥 평면 크기 (maxDim 대비)
 const FLOOR_TILE = 6              // 텍스처 반복(타일) 횟수
 const FLOOR_REVEAL_RADIUS = 0.8   // 캐릭터 주변 또렷하게 보이는 반경 (maxDim 대비)
@@ -469,24 +475,49 @@ function KananaModel({
   return (
     <>
       <primitive ref={groupRef} object={scene} />
-
       {/* 캐릭터 머리 위 HTML 말풍선 (응답 로딩 중에만 표시, 머리를 따라다님) */}
       <group ref={headAnchorRef}>
-        <Html center style={{ pointerEvents: 'none' }} zIndexRange={[20, 0]}>
-          <motion.img
-            src={HEAD_BUBBLE_URL}
-            alt=""
-            draggable={false}
-            variants={characterHeadBubble}
-            initial="initial"
-            animate={thinkingActive ? 'animate' : 'initial'}
-            style={{
-              display: 'block',
-              width: 'auto',
-              overflow: 'hidden',
-              pointerEvents: 'none',
-            }}
-          />
+        <Html
+          style={{ pointerEvents: 'none', transform: 'translate(-50%, 300%)' }}
+          zIndexRange={[20, 0]}
+        >
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <motion.img
+              src={HEAD_BUBBLE_URL}
+              alt=""
+              draggable={false}
+              variants={characterHeadBubble}
+              initial="initial"
+              animate={thinkingActive ? 'animate' : 'initial'}
+              style={{
+                display: 'block',
+                width: 'auto',
+                overflow: 'hidden',
+                pointerEvents: 'none',
+                position: 'absolute',
+              }}
+            />
+            {thinkingActive && (
+              <div style={HEAD_BUBBLE_LABEL_STYLE}>
+                {[0, 1, 2].map((i) => (
+                  <motion.div
+                    key={i}
+                    custom={i}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    variants={dotAnition}
+                    style={{
+                      width: 10,
+                      height: 10,
+                      backgroundColor: '#30414C',
+                      borderRadius: '50%',
+                    }}
+                  />
+                ))}
+              </div>
+            )} 
+          </div>
         </Html>
       </group>
     </>
