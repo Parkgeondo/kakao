@@ -478,26 +478,29 @@ function KananaModel({
       {/* 캐릭터 머리 위 HTML 말풍선 (응답 로딩 중에만 표시, 머리를 따라다님) */}
       <group ref={headAnchorRef}>
         <Html
-          style={{ pointerEvents: 'none', transform: 'translate(-50%, 300%)' }}
+          style={{ pointerEvents: 'none', transform: 'translate(-50%, 20%)' }}
           zIndexRange={[20, 0]}
         >
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <motion.img
+        {/* {thinkingActive && ( */}
+          <motion.div
+            style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 366/3, height: 274/3 }}
+            variants={characterHeadBubble}
+            initial="initial"
+            animate={thinkingActive ? 'animate' : 'initial'}
+          >
+            <img
               src={HEAD_BUBBLE_URL}
               alt=""
               draggable={false}
-              variants={characterHeadBubble}
-              initial="initial"
-              animate={thinkingActive ? 'animate' : 'initial'}
               style={{
                 display: 'block',
                 width: 'auto',
                 overflow: 'hidden',
                 pointerEvents: 'none',
                 position: 'absolute',
+                height: '100%',
               }}
             />
-            {thinkingActive && (
               <div style={HEAD_BUBBLE_LABEL_STYLE}>
                 {[0, 1, 2].map((i) => (
                   <motion.div
@@ -516,8 +519,8 @@ function KananaModel({
                   />
                 ))}
               </div>
-            )} 
-          </div>
+          </motion.div>
+          {/* )} */}
         </Html>
       </group>
     </>
@@ -715,25 +718,52 @@ const KananaViewer = forwardRef<KananaViewerHandle>(
     }))
 
     return (
-      <Canvas
-        shadows={{ type: THREE.PCFSoftShadowMap }}
-        camera={{ fov: 40, near: 0.1, far: 100, position: [3, 2.2, 4] }}
-        gl={{ antialias: true }}
-        onCreated={({ gl }) => {
-          gl.toneMapping = THREE.NeutralToneMapping
-          gl.toneMappingExposure = 0.2
-          gl.outputColorSpace = THREE.SRGBColorSpace
-        }}
-        style={{ width: '100%', height: '100%' }}
-      >
-        <KananaScene
-          animNotifyRef={animNotifyRef}
-          animBlurRef={animBlurRef}
-          focusActiveRef={focusActiveRef}
-          thinkingActiveRef={thinkingActiveRef}
-          thinkingActive={thinkingActive}
-        />
-      </Canvas>
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        {/* ── 임시 디버그 버튼 ── */}
+        <button
+          onClick={() => {
+            const next = !thinkingActive
+            thinkingActiveRef.current = next
+            setThinkingActive(next)
+          }}
+          style={{
+            position: 'absolute',
+            top: 12,
+            left: 12,
+            zIndex: 999,
+            padding: '4px 10px',
+            fontSize: 12,
+            background: thinkingActive ? '#7ab8d4' : '#0F1417',
+            color: '#fff',
+            border: 'none',
+            borderRadius: 6,
+            cursor: 'pointer',
+            opacity: 0.8,
+          }}
+        >
+          {thinkingActive ? '🔵 thinking ON' : '⚫ thinking OFF'}
+        </button>
+
+        <Canvas
+          shadows={{ type: THREE.PCFSoftShadowMap }}
+          camera={{ fov: 40, near: 0.1, far: 100, position: [3, 2.2, 4] }}
+          gl={{ antialias: true }}
+          onCreated={({ gl }) => {
+            gl.toneMapping = THREE.NeutralToneMapping
+            gl.toneMappingExposure = 0.2
+            gl.outputColorSpace = THREE.SRGBColorSpace
+          }}
+          style={{ width: '100%', height: '100%' }}
+        >
+          <KananaScene
+            animNotifyRef={animNotifyRef}
+            animBlurRef={animBlurRef}
+            focusActiveRef={focusActiveRef}
+            thinkingActiveRef={thinkingActiveRef}
+            thinkingActive={thinkingActive}
+          />
+        </Canvas>
+      </div>
     )
   }
 )

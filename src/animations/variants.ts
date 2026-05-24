@@ -34,15 +34,14 @@ export const dotAnition: Variants = {
 
 /** 짧고 가벼운 ease (퇴장/페이드 등) */
 export const easeQuick: Transition = {
-  duration: 0.18,
-  ease: [0.22, 1, 0.36, 1],
+  duration: 0.5,
 }
 
 /** KananaViewer 캐릭터 머리 위 말풍선 (thinking 시 표시) */
 export const characterHeadBubble: Variants = {
-  initial: { height: 0, opacity: 1 },
-  animate: { height: 0, opacity: 1, transition: easeQuick },
-  exit: { height: 0, opacity: 1, transition: easeQuick },
+  initial: {  opacity: 1, scaleX: 0, scaleY: 0 },
+  animate: {  opacity: 1, scaleX: [0, 1.2, 0.8 ,1], scaleY: [0, 0.8, 1.2 ,1], transition: easeQuick },
+  exit: {  opacity: 1, scaleX: 0, scaleY: 0, transition: easeQuick },
 }
 
 /** 메시지 버블 등장/퇴장 */
