@@ -1,6 +1,12 @@
+/**
+ * NanaScreen.styles.ts — NanaScreen 전용 인라인 스타일 모음
+ * React.CSSProperties 타입의 객체로 관리하여 타입 안전성을 확보함
+ */
 import React from 'react'
+import nameTagIcon from '../components/backgroundImage/name.svg'
 
 export const nanaStyles: Record<string, React.CSSProperties> = {
+  // ── 레이아웃 ─────────────────────────────────────────────────────────────────
   container: {
     display: 'flex',
     flexDirection: 'column',
@@ -19,6 +25,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     position: 'relative',
     zIndex: 1,
     background: 'linear-gradient(to bottom, rgba(220,235,250,0.72) 0%, transparent 100%)',
+    order: -1,
   },
   topIcon: {
     background: 'none',
@@ -39,6 +46,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     borderRadius: 3,
     backgroundColor: '#ef4444',
   },
+  // ── 3D 캐릭터 영역 ───────────────────────────────────────────────────────────
   characterArea: {
     position: 'absolute',
     top: 0,
@@ -46,6 +54,44 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     right: 0,
     bottom: 0,
   },
+  // ── 인트로 말풍선 ────────────────────────────────────────────────────────────
+  // 캐릭터 머리 위에 절대 위치로 표시, 클릭 시 인트로 시퀀스 시작
+  introBubbleWrap: {
+    position: 'absolute',
+    top: '18%',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    zIndex: 10,
+    cursor: 'pointer',
+    animation: 'introBubbleBounce 1.8s ease-in-out infinite',
+  },
+  introBubble: {
+    backgroundColor: '#ffffff',
+    padding: '10px 18px',
+    borderRadius: 20,
+    boxShadow: '0 4px 16px rgba(91, 141, 239, 0.18)',
+    position: 'relative',
+    whiteSpace: 'nowrap',
+  },
+  introBubbleText: {
+    color: '#2d3a55',
+    fontSize: 14,
+    fontWeight: 600,
+    letterSpacing: -0.3,
+  },
+  // 말풍선 꼬리 (아래 방향 → 캐릭터 머리 쪽)
+  introBubbleTail: {
+    position: 'absolute',
+    bottom: -7,
+    left: '50%',
+    transform: 'translateX(-50%) rotate(45deg)',
+    width: 14,
+    height: 14,
+    backgroundColor: '#ffffff',
+    borderRadius: 2,
+    boxShadow: '2px 2px 4px rgba(91, 141, 239, 0.10)',
+  },
+  // ── 말풍선 (thinking 로딩 점) ────────────────────────────────────────────────
   thinkingBubble: {
     display: 'flex',
     gap: 4,
@@ -59,6 +105,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     backgroundColor: '#b8c5dd',
     animation: 'nanaDot 1.2s infinite ease-in-out',
   },
+  // ── 메시지 목록 (대화 기록 패널) ─────────────────────────────────────────────
   messageList: {
     flex: 1,
     overflowY: 'auto',
@@ -82,7 +129,9 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     minHeight: 0,
     position: 'relative',
     zIndex: 1,
+    order: 0,
   },
+  // ── 그리팅 말풍선 ────────────────────────────────────────────────────────────
   greetingWrap: {
     display: 'flex',
     justifyContent: 'flex-start',
@@ -114,6 +163,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     transform: 'rotate(45deg)',
     borderRadius: 2,
   },
+  // ── 나나 말풍선 ──────────────────────────────────────────────────────────────
   nanaWrap: {
     display: 'flex',
     flexDirection: 'column',
@@ -123,16 +173,26 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
   nanaRow: {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   nanaTag: {
-    backgroundColor: '#5b8def',
-    color: '#ffffff',
-    fontSize: 12,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'absolute',
+    left: 6,
+    top: -18,
+    width: 86,
+    height: 37,
+    backgroundImage: `url(${nameTagIcon})`,
+    backgroundRepeat: 'no-repeat',
+    backgroundSize: 'contain',
+    transform: 'rotate(-5deg)',
+  },  
+  nanaTagText: {
+    color: '#204570',
+    fontSize: 16,
     fontWeight: 700,
-    padding: '4px 12px',
-    borderRadius: 12,
-    letterSpacing: -0.3,
   },
   detailBtn: {
     background: 'none',
@@ -148,16 +208,18 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
   },
   nanaBubble: {
     backgroundColor: '#ffffff',
-    padding: '14px 16px',
+    padding: '28px 16px 14px 16px',
     borderRadius: 16,
     boxShadow: '0 2px 10px rgba(91, 141, 239, 0.10)',
     display: 'flex',
     flexDirection: 'column',
     gap: 8,
+    height: '120px',
+    position: 'relative',
   },
   nanaText: {
     color: '#2d3a55',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: 700,
     lineHeight: 1.5,
     letterSpacing: -0.3,
@@ -182,6 +244,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     fontWeight: 500,
     letterSpacing: -0.2,
   },
+  // ── 유저 말풍선 ──────────────────────────────────────────────────────────────
   userWrap: {
     display: 'flex',
     justifyContent: 'flex-end',
@@ -199,6 +262,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     wordBreak: 'break-word',
     whiteSpace: 'pre-wrap',
   },
+  // ── 에러 말풍선 ──────────────────────────────────────────────────────────────
   errorWrap: {
     display: 'flex',
     justifyContent: 'center',
@@ -216,6 +280,8 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     whiteSpace: 'pre-wrap',
     border: '1px solid #fecdd3',
   },
+  // ── 하단 그라디언트 + 입력창 ──────────────────────────────────────────────────
+  // navGradient: 입력창 뒤에 깔리는 흰색 페이드. pointerEvents:none 으로 클릭 투과
   navGradient: {
     flexShrink: 0,
     height: 122,
@@ -292,6 +358,8 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
     WebkitTapHighlightColor: 'transparent',
   },
+  // ── 대화 기록 슬라이드 패널 ──────────────────────────────────────────────────
+  // transform: translateX(0/100%) 로 오른쪽에서 슬라이드인/아웃
   detailPanel: {
     position: 'absolute',
     top: 0,

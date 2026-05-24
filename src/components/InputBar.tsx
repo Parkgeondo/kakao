@@ -1,3 +1,10 @@
+/**
+ * InputBar — 채팅 입력 바
+ *
+ * 접힘(COLLAPSED_H=56px) / 펼침(EXPANDED_H=96px) 두 가지 높이를 framer-motion으로 전환.
+ * 펼쳐졌을 때: 입력창이 위쪽, 미디어(+)·전송 버튼이 아래쪽에 배치됨.
+ * 전송 버튼은 onMouseDown preventDefault로 input focus를 빼앗지 않도록 처리.
+ */
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { nanaStyles as s } from '../screens/NanaScreen.styles'
@@ -164,6 +171,7 @@ export default function InputBar({
           type="button"
           style={sendBtn}
           onClick={onSend}
+          onMouseDown={e => e.preventDefault()}
           disabled={disabled}
           aria-label="전송"
           initial={false}

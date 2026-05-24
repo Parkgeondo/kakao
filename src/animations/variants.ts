@@ -18,10 +18,10 @@ export const springSoft: Transition = {
 const DOT_BOUNCE_DURATION = 1.45
 const DOT_STAGGER_DELAY = 0.12
 
-export const dotAnition: Variants = {
+export const dotAnimation: Variants = {
   initial: { y: 1 },
   animate: (i: number) => ({
-    y: [-2, -14, -14, -2, -2],
+    y: [-4, -14, -14, -4, -4],
     transition: {
       duration: DOT_BOUNCE_DURATION,
       repeat: Infinity,
@@ -34,7 +34,7 @@ export const dotAnition: Variants = {
 
 /** 짧고 가벼운 ease (퇴장/페이드 등) */
 export const easeQuick: Transition = {
-  duration: 0.5,
+  duration: 0.4,
 }
 
 /** KananaViewer 캐릭터 머리 위 말풍선 (thinking 시 표시) */

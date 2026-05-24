@@ -1,31 +1,86 @@
-import React, { useState, useRef, useEffect } from 'react'
+/**
+ * NanaScreen — 메인 화면
+ * 3D 캐릭터(KananaViewer) + 나나 말풍선 + 입력창 + 대화 기록 패널로 구성됨
+ */
+import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { sendMessageToNana, isGeminiConfigured } from '../services/gemini'
 import { nanaStyles as s } from './NanaScreen.styles'
 import KananaViewer, { KananaViewerHandle } from './KananaViewer'
 import InputBar from '../components/InputBar'
 import micButtonIcon from '../components/buttons/mic_Button.svg'
+import toChatLogIcon from '../components/buttons/toChatLog.svg'
 import drawingIcon from '../components/icons/header/drawing.svg'
 import alarmIcon from '../components/icons/header/alarm.svg'
 import menuIcon from '../components/icons/header/menu.svg'
+
+// ── 문장 순환 하이라이트 컴포넌트 ──────────────────────────────────────────────
+// 텍스트를 문장 단위로 쪼개고, 문장 길이에 비례한 시간 동안 순서대로 하이라이트함
+
+function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void }) {
+  const sentences = useMemo(() => {
+    // 마침표·물음표·느낌표·쉼표 뒤 공백 기준으로 분리, 빈 항목 제거
+    return text.split(/(?<=[.!?。？！,，])\s+/).map(s => s.trim()).filter(Boolean)
+  }, [text])
+
+  const [activeIdx, setActiveIdx] = useState(0)
+
+  useEffect(() => {
+    setActiveIdx(0)
+  }, [sentences])
+
+  useEffect(() => {
+    // 문장이 1개이거나 이미 마지막이면 즉시 done
+    if (sentences.length <= 1 || activeIdx >= sentences.length - 1) {
+      onDone?.()
+      return
+    }
+    // 문장 길이에 비례한 표시 시간 (최소 600ms, 글자당 ~155ms)
+    const ms = Math.max(600, sentences[activeIdx].length * 155)
+    const t = setTimeout(() => setActiveIdx(i => i + 1), ms)
+    return () => clearTimeout(t)
+  }, [activeIdx, sentences, onDone])
+
+  if (sentences.length <= 1) return <>{text}</>
+
+  return (
+    <>
+      {sentences.map((sentence, i) => (
+        <span
+          key={i}
+          style={{
+            color: i <= activeIdx ? '#1a2332' : '#b8cad8',
+            fontWeight: i <= activeIdx ? 600 : 400,
+            transition: 'color 0.35s ease',
+          }}
+        >
+          {sentence}{i < sentences.length - 1 ? ' ' : ''}
+        </span>
+      ))}
+    </>
+  )
+}
+
+// ── 타입 ──────────────────────────────────────────────────────────────────────
 
 interface NanaMessage {
   id: string
   type: 'greeting' | 'nana' | 'user' | 'error'
   text: string
-  routine?: string[]
-  highlight?: string
+  routine?: string[]   // 루틴 항목 리스트 (선택)
+  highlight?: string   // 강조할 키워드 (선택)
 }
 
 export default function NanaScreen() {
-  //나나페이지 대화 내역
-  const [messages, setMessages] = useState<NanaMessage[]>([])
-  const [input, setInput] = useState('')
-  const [AIIsTyping, setAIIsTyping] = useState(false)
-  const [isDetailOpen, setIsDetailOpen] = useState(false)
-  const listRef = useRef<HTMLDivElement>(null)
-  const kananaRef = useRef<KananaViewerHandle>(null)
-  const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const configured = isGeminiConfigured()
+  // ── 상태 ────────────────────────────────────────────────────────────────────
+  const [showIntroBubble, setShowIntroBubble] = useState(true)  // 인트로 말풍선 표시 여부
+  const [messages, setMessages] = useState<NanaMessage[]>([])   // 대화 내역
+  const [input, setInput] = useState('')                         // 입력창 텍스트
+  const [AIIsTyping, setAIIsTyping] = useState(false)            // Gemini 응답 대기 중
+  const [isDetailOpen, setIsDetailOpen] = useState(false)        // 대화 기록 패널 열림 여부
+  const listRef = useRef<HTMLDivElement>(null)                    // 메시지 목록 스크롤용
+  const kananaRef = useRef<KananaViewerHandle>(null)             // 3D 캐릭터 제어 핸들
+  const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null) // 포커스 유지 인터벌
+  const configured = isGeminiConfigured()                        // API 키 설정 여부
 
   // 입력창이 포커스된 동안 listen 애니메이션 유지 + 카메라 줌인
   const handleInputFocus = () => {
@@ -37,6 +92,7 @@ export default function NanaScreen() {
     }, 1000)
   }
 
+  // 입력창 blur: 줌아웃 복귀 + 인터벌 정리
   const handleInputBlur = () => {
     kananaRef.current?.setFocusZoom(false)
     kananaRef.current?.notifyBlur()
@@ -68,10 +124,28 @@ export default function NanaScreen() {
     }
   }, [messages, AIIsTyping, isDetailOpen])
 
+  // ── 인트로 말풍선 클릭 ────────────────────────────────────────────────────────
+  const handleIntroBubbleClick = () => {
+    setShowIntroBubble(false)
+    kananaRef.current?.playToSchedule()
+    kananaRef.current?.setFocusZoom(true)
+    // 애니메이션 시작 후 0.6초 뒤에 나나 메시지 표시
+    setTimeout(() => {
+      kananaRef.current?.setTalking(true)
+      setMessages([{
+        id: `n-${Date.now()}`,
+        type: 'nana',
+        text: '안녕하세요! 00님, 오늘의 스케줄은 15시 잠실 약속이 있습니다. 선크림을 잊지 말아주세요!',
+      }])
+    }, 600)
+  }
+
+  // ── 메시지 전송 ──────────────────────────────────────────────────────────────
   const sendMessage = async () => {
     const text = input.trim()
     if (!text || AIIsTyping) return
 
+    // 유저 메시지 즉시 추가
     const userMsg: NanaMessage = {
       id: `u-${Date.now()}`,
       type: 'user',
@@ -81,6 +155,7 @@ export default function NanaScreen() {
     setInput('')
     setAIIsTyping(true)
 
+    // API 키 미설정 시 에러 안내
     if (!configured) {
       setTimeout(() => {
         setMessages((prev) => [
@@ -99,6 +174,7 @@ export default function NanaScreen() {
 
     try {
       const reply = await sendMessageToNana(text)
+      kananaRef.current?.setTalking(true)  // 텍스트 순환 시작 → 표정 토글
       setMessages((prev) => [
         ...prev,
         {
@@ -145,17 +221,11 @@ export default function NanaScreen() {
       return (
         <div key={msg.id} style={s.nanaWrap}>
           <div style={s.nanaRow}>
-            <div style={s.nanaTag}>나나</div>
+            <div style={s.nanaTag} />
           </div>
           <div style={s.nanaBubble}>
             <div style={s.nanaText}>
-              {msg.text}
-              {msg.highlight && (
-                <>
-                  {' '}
-                  <span style={s.highlight}>{msg.highlight}</span>
-                </>
-              )}
+              <AnimatedNanaText text={msg.text} />
             </div>
             {msg.routine && (
               <ol style={s.routineList}>
@@ -184,8 +254,39 @@ export default function NanaScreen() {
     )
   }
 
+  // ── 임시 디버그 버튼 핸들러 ──
+  const DEBUG_MSG_ID = 'debug-nana'
+  const debugNanaVisible = messages.some((m) => m.id === DEBUG_MSG_ID)
+  const debugToggleNana = () => {
+    if (debugNanaVisible) {
+      setMessages((prev) => prev.filter((m) => m.id !== DEBUG_MSG_ID))
+    } else {
+      setMessages((prev) => [
+        ...prev,
+        { id: DEBUG_MSG_ID, type: 'nana', text: '안녕! 이건 테스트 말풍선이에요, 혹시 오늘의 스케줄은 무엇인지 아세요? 바로 밥먹기' },
+      ])
+    }
+  }
+  const debugToggleTyping = () => setAIIsTyping((v) => !v)
+
   return (
     <div style={s.container}>
+      {/* ── 임시 디버그 버튼 ── */}
+      <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 999, display: 'flex', gap: 6 }}>
+        <button
+          onClick={debugToggleNana}
+          style={{ padding: '4px 10px', fontSize: 12, background: debugNanaVisible ? '#e05555' : '#5b8def', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', opacity: 0.85 }}
+        >
+          {debugNanaVisible ? '💬 답변 숨기기' : '💬 나나 답변'}
+        </button>
+        <button
+          onClick={debugToggleTyping}
+          style={{ padding: '4px 10px', fontSize: 12, background: AIIsTyping ? '#f0a500' : '#888', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', opacity: 0.85 }}
+        >
+          {AIIsTyping ? '⏳ 타이핑 중' : '⏸ 타이핑 OFF'}
+        </button>
+      </div>
+
       {/* 상단 헤더 아이콘 */}
       <div style={s.topBar}>
         <div style={{ flex: 1 }} />
@@ -202,6 +303,15 @@ export default function NanaScreen() {
 
       <div style={s.characterArea}>
         <KananaViewer ref={kananaRef} />
+        {/* 인트로 말풍선: 앱 시작 시 캐릭터 머리 위에 표시, 클릭 시 인트로 시퀀스 시작 */}
+        {showIntroBubble && (
+          <div style={s.introBubbleWrap} onClick={handleIntroBubbleClick}>
+            <div style={s.introBubble}>
+              <span style={s.introBubbleText}>안녕하세요 👋</span>
+              <div style={s.introBubbleTail} />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 메인: 가장 마지막 나나 메시지만 표시 */}
@@ -217,23 +327,23 @@ export default function NanaScreen() {
         {latestDisplay?.type === 'nana' && (
           <div style={s.nanaWrap}>
             <div style={s.nanaRow}>
-              <div style={s.nanaTag}>나나</div>
               <button
-                style={s.detailBtn}
                 onClick={() => setIsDetailOpen(true)}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                aria-label="전체 메세지 보기"
               >
-                자세히 보기 <span style={{ fontSize: 12 }}>›</span>
+                <img src={toChatLogIcon} alt="" />
               </button>
             </div>
             <div style={s.nanaBubble}>
+              <div style={s.nanaTag}>
+                <p style={s.nanaTagText}>나나</p>
+              </div>
               <div style={s.nanaText}>
-                {latestDisplay.text}
-                {latestDisplay.highlight && (
-                  <>
-                    {' '}
-                    <span style={s.highlight}>{latestDisplay.highlight}</span>
-                  </>
-                )}
+                <AnimatedNanaText
+                  text={latestDisplay.text}
+                  onDone={() => kananaRef.current?.setTalking(false)}
+                />
               </div>
               {latestDisplay.routine && (
                 <ol style={s.routineList}>
@@ -247,20 +357,7 @@ export default function NanaScreen() {
             </div>
           </div>
         )}
-        {AIIsTyping && (
-          <div style={s.nanaWrap}>
-            <div style={s.nanaRow}>
-              <div style={s.nanaTag}>나나</div>
-            </div>
-            <div style={s.nanaBubble}>
-              <div style={s.thinkingBubble}>
-                <div style={s.dot} />
-                <div style={{ ...s.dot, animationDelay: '0.15s' }} />
-                <div style={{ ...s.dot, animationDelay: '0.3s' }} />
-              </div>
-            </div>
-          </div>
-        )}
+        
       </div>
 
       <div style={s.navGradient} />
@@ -302,7 +399,7 @@ export default function NanaScreen() {
           {AIIsTyping && (
             <div style={s.nanaWrap}>
               <div style={s.nanaRow}>
-                <div style={s.nanaTag}>나나</div>
+                <div style={s.nanaTag} />
               </div>
               <div style={s.nanaBubble}>
                 <div style={s.thinkingBubble}>
@@ -339,6 +436,10 @@ export default function NanaScreen() {
         @keyframes nanaDot {
           0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
           40% { opacity: 1; transform: translateY(-3px); }
+        }
+        @keyframes introBubbleBounce {
+          0%, 100% { transform: translateX(-50%) translateY(0px); }
+          50% { transform: translateX(-50%) translateY(-8px); }
         }
       `}</style>
     </div>
