@@ -37,15 +37,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     justifyContent: 'center',
     WebkitTapHighlightColor: 'transparent',
   },
-  notiDot: {
-    position: 'absolute',
-    top: 2,
-    right: 2,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#ef4444',
-  },
   // ── 3D 캐릭터 영역 ───────────────────────────────────────────────────────────
   characterArea: {
     position: 'absolute',
@@ -53,43 +44,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  // ── 인트로 말풍선 ────────────────────────────────────────────────────────────
-  // 캐릭터 머리 위에 절대 위치로 표시, 클릭 시 인트로 시퀀스 시작
-  introBubbleWrap: {
-    position: 'absolute',
-    top: '18%',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    zIndex: 10,
-    cursor: 'pointer',
-    animation: 'introBubbleBounce 1.8s ease-in-out infinite',
-  },
-  introBubble: {
-    backgroundColor: '#ffffff',
-    padding: '10px 18px',
-    borderRadius: 20,
-    boxShadow: '0 4px 16px rgba(91, 141, 239, 0.18)',
-    position: 'relative',
-    whiteSpace: 'nowrap',
-  },
-  introBubbleText: {
-    color: '#2d3a55',
-    fontSize: 14,
-    fontWeight: 600,
-    letterSpacing: -0.3,
-  },
-  // 말풍선 꼬리 (아래 방향 → 캐릭터 머리 쪽)
-  introBubbleTail: {
-    position: 'absolute',
-    bottom: -7,
-    left: '50%',
-    transform: 'translateX(-50%) rotate(45deg)',
-    width: 14,
-    height: 14,
-    backgroundColor: '#ffffff',
-    borderRadius: 2,
-    boxShadow: '2px 2px 4px rgba(91, 141, 239, 0.10)',
   },
   // ── 말풍선 (thinking 로딩 점) ────────────────────────────────────────────────
   thinkingBubble: {
@@ -194,18 +148,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     fontSize: 16,
     fontWeight: 700,
   },
-  detailBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#7a8aa8',
-    fontSize: 12,
-    cursor: 'pointer',
-    padding: 4,
-    fontFamily: 'inherit',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 2,
-  },
   nanaBubble: {
     backgroundColor: '#ffffff',
     padding: '28px 16px 14px 16px',
@@ -225,10 +167,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     letterSpacing: -0.3,
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
-  },
-  highlight: {
-    color: '#5b8def',
-    fontWeight: 700,
   },
   routineList: {
     listStyle: 'none',
@@ -303,13 +241,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     zIndex: 1,
     // background: 'linear-gradient(to top, rgba(220,235,250,0.88) 60%, transparent 100%)',
   },
-  fakePlaceholder: {
-    position: 'absolute',
-    left: 18,
-    fontSize: 14,
-    pointerEvents: 'none',
-    userSelect: 'none',
-  },
   input: {
     position: 'relative',
     flexDirection: 'column',
@@ -325,38 +256,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     fontFamily: 'inherit',
     boxShadow: '0 2px 6px rgba(91, 141, 239, 0.10)',
     boxSizing: 'border-box',
-  },
-  input_text: {
-    position: 'absolute',
-    left: 12,
-    top: 0,
-    bottom: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  btnWrap: {
-    display: 'flex',
-    border: '1px solid #A2C1DD',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    position: 'absolute',
-    bottom: 0,
-  },
-  micBtn: {
-    right: 12,
-    width: 32,
-    height: 32,
-    borderRadius: 20,
-    border: 'none',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 2px 6px rgba(91, 141, 239, 0.12)',
-    flexShrink: 0,
-    WebkitTapHighlightColor: 'transparent',
   },
   // ── 대화 기록 슬라이드 패널 ──────────────────────────────────────────────────
   // transform: translateX(0/100%) 로 오른쪽에서 슬라이드인/아웃

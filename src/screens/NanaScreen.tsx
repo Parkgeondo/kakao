@@ -6,12 +6,14 @@ import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { sendMessageToNana, isGeminiConfigured } from '../services/gemini'
 import { nanaStyles as s } from './NanaScreen.styles'
 import KananaViewer, { KananaViewerHandle } from './KananaViewer'
+import { AnimatePresence, motion } from 'framer-motion'
 import InputBar from '../components/InputBar'
 import micButtonIcon from '../components/buttons/mic_Button.svg'
 import toChatLogIcon from '../components/buttons/toChatLog.svg'
 import drawingIcon from '../components/icons/header/drawing.svg'
 import alarmIcon from '../components/icons/header/alarm.svg'
 import menuIcon from '../components/icons/header/menu.svg'
+import { kananaDialogAnimation } from '../animations/variants'
 
 // ── 문장 순환 하이라이트 컴포넌트 ──────────────────────────────────────────────
 // 텍스트를 문장 단위로 쪼개고, 문장 길이에 비례한 시간 동안 순서대로 하이라이트함
@@ -71,7 +73,6 @@ interface NanaMessage {
   type: 'greeting' | 'nana' | 'user' | 'error'
   text: string
   routine?: string[]   // 루틴 항목 리스트 (선택)
-  highlight?: string   // 강조할 키워드 (선택)
 }
 
 export default function NanaScreen() {
@@ -280,53 +281,68 @@ export default function NanaScreen() {
         />
       </div>
 
-      {/* 메인: 가장 마지막 나나 메시지만 표시 */}
+      {/* 메인: 나나 대화창 */}
       <div
         style={s.mainBubbleArea}
         onClick={(e) => { if (e.target === e.currentTarget) exitZoom() }}
       >
-        {showDialog && latestDisplay?.type === 'greeting' && (
-          <div style={s.greetingWrap}>
-            <div style={s.greetingBubble}>
-              <span style={s.greetingText}>{latestDisplay.text}</span>
-              <div style={s.greetingTail} />
-            </div>
-          </div>
-        )}
-        {showDialog && latestDisplay?.type === 'nana' && (
-          <div style={s.nanaWrap}>
-            <div style={s.nanaRow}>
-              <button
-                onClick={() => setIsDetailOpen(true)}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                aria-label="전체 메세지 보기"
-              >
-                <img src={toChatLogIcon} alt="" />
-              </button>
-            </div>
-            <div style={s.nanaBubble}>
-              <div style={s.nanaTag}>
-                <p style={s.nanaTagText}>나나</p>
+        <AnimatePresence>
+          {showDialog && latestDisplay?.type === 'greeting' && (
+            <motion.div
+              key={latestDisplay.id}
+              style={{ ...s.greetingWrap, transformOrigin: 'left bottom' }}
+              variants={kananaDialogAnimation}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              <div style={s.greetingBubble}>
+                <span style={s.greetingText}>{latestDisplay.text}</span>
+                <div style={s.greetingTail} />
               </div>
-              <div style={s.nanaText}>
-                <AnimatedNanaText
-                  text={latestDisplay.text}
-                  onDone={() => applyTalking(false)}
-                />
+            </motion.div>
+          )}
+          {showDialog && latestDisplay?.type === 'nana' && (
+            <motion.div
+              key={latestDisplay.id}
+              style={{ ...s.nanaWrap, transformOrigin: 'center bottom' }}
+              variants={kananaDialogAnimation}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+            >
+              <div style={s.nanaRow}>
+                <button
+                  onClick={() => setIsDetailOpen(true)}
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                  aria-label="전체 메세지 보기"
+                >
+                  <img src={toChatLogIcon} alt="" />
+                </button>
               </div>
-              {latestDisplay.routine && (
-                <ol style={s.routineList}>
-                  {latestDisplay.routine.map((item, idx) => (
-                    <li key={idx} style={s.routineItem}>
-                      {idx + 1}. {item}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
-          </div>
-        )}
-        
+              <div style={s.nanaBubble}>
+                <div style={s.nanaTag}>
+                  <p style={s.nanaTagText}>나나</p>
+                </div>
+                <div style={s.nanaText}>
+                  <AnimatedNanaText
+                    text={latestDisplay.text}
+                    onDone={() => applyTalking(false)}
+                  />
+                </div>
+                {latestDisplay.routine && (
+                  <ol style={s.routineList}>
+                    {latestDisplay.routine.map((item, idx) => (
+                      <li key={idx} style={s.routineItem}>
+                        {idx + 1}. {item}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <div style={s.navGradient} />
@@ -405,10 +421,6 @@ export default function NanaScreen() {
         @keyframes nanaDot {
           0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
           40% { opacity: 1; transform: translateY(-3px); }
-        }
-        @keyframes introBubbleBounce {
-          0%, 100% { transform: translateX(-50%) translateY(0px); }
-          50% { transform: translateX(-50%) translateY(-8px); }
         }
       `}</style>
     </div>

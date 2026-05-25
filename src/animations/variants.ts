@@ -30,20 +30,23 @@ export const characterHeadBubble: Variants = {
   exit: {  opacity: 1, scaleX: 0, scaleY: 0, transition: easeQuick },
 }
 
-/** 느낌표 애니메이션 — 바운스·스케일 펄스 무한 반복 */
-const EXCLAMATION_DURATION = 0.5
+/** 느낌표 이벤트 말풍선 — 통통 튀며 squash & stretch 반복 */
+const EXCLAMATION_DURATION = 0.6
 
 export const exclamationMarkAnimation: Variants = {
   initial: { y: 0, scaleX: 0.8, scaleY: 0.8 },
   animate: {
     y: [2, 2, -4, -4, 2],
-    scaleX: [0.9,0.8, 0.7, 0.8, 0.9],
-    scaleY: [0.7,0.8, 0.9, 0.8, 0.7],
-    transition: {
-      duration: EXCLAMATION_DURATION,
-      repeat: Infinity,
-      ease: 'easeOut',
-    },
+    scaleX: [0.9, 0.8, 0.7, 0.8, 0.9],
+    scaleY: [0.7, 0.8, 0.9, 0.8, 0.7],
+    transition: { duration: EXCLAMATION_DURATION, repeat: Infinity, ease: 'easeOut' },
   },
   exit: { y: 0, scaleX: 0, scaleY: 0, transition: easeQuick },
+}
+
+/** 카나나 대화창*/
+export const kananaDialogAnimation: Variants = {
+  initial: { scaleX: 0.9, scaleY: 0.9, opacity: 0 },
+  animate: { scaleX: [0.9, 1.1, 0.9 ,1], scaleY: [1.1, 0.9, 1.1 ,1], opacity: 1, transition: easeQuick },
+  exit: { scaleX: 0.9, scaleY: 0.9, opacity: 0, transition: easeQuick },
 }

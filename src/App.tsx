@@ -24,7 +24,6 @@ export default function App() {
   const handleSelectRoom = (room: ChatRoom) => {
     setSelectedRoom(room)
     setActiveTab('chat')
-    console.log('selectedRoom', room)
   }
 
   const handleBack = () => {

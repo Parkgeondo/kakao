@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useCallback } from 'react'
-import { motion } from 'framer-motion'
-import { characterHeadBubble, dotAnimation } from '../../animations/variants'
+import { AnimatePresence, motion } from 'framer-motion'
+import { characterHeadBubble, dotAnimation, exclamationMarkAnimation } from '../../animations/variants'
 import { useThree, useFrame } from '@react-three/fiber'
 import { useGLTF, useAnimations, Html } from '@react-three/drei'
 import * as THREE from 'three'
@@ -22,7 +22,6 @@ import {
   HEAD_BUBBLE_HEIGHT,
 } from './config'
 import exclamationMarkUrl from '../../components/graphic/exclamationMark.svg'
-import { exclamationMarkAnimation } from '../../animations/variants'
 
 // ── 최단 경로 각도 보간 ───────────────────────────────────────────────────────
 
@@ -486,42 +485,42 @@ export function KananaModel({
         </Html>
 
         {/* 느낌표 이벤트 말풍선 — 머리 위를 따라다님. 클릭 시 스케줄 시퀀스 시작 */}
-        {showIntroBubble && (
-          <Html
-            style={{ transform: 'translate(-50%, -35%)', cursor: 'pointer' }}
-            zIndexRange={[30, 0]}
-          >
-            <motion.div
-              onClick={onIntroBubbleClick}
-              variants={exclamationMarkAnimation}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              style={{ position: 'relative', width: 366 / 3, height: 274 / 3 }}
+        {/* {showIntroBubble && ( */}
+            <Html
+              style={{ transform: 'translate(-50%, -35%)', cursor: 'pointer' }}
+              zIndexRange={[30, 0]}
             >
-              <img
-                src={HEAD_BUBBLE_URL}
-                alt=""
-                draggable={false}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-              />
-              <motion.img
-                src={exclamationMarkUrl}
-                alt=""
+              <motion.div
+                onClick={onIntroBubbleClick}
                 variants={exclamationMarkAnimation}
                 initial="initial"
-                animate="animate"
+                animate={showIntroBubble ? 'animate' : 'exit'}
                 exit="exit"
-                draggable={false}
-                style={{
-                  position: 'absolute',
-                  top: '14%',
-                  left: 'calc(50% - 8px)',
-                }}
-              />
-            </motion.div>
-          </Html>
-        )}
+                style={{ position: 'relative', width: 366 / 3, height: 274 / 3 }}
+              >
+                <img
+                  src={HEAD_BUBBLE_URL}
+                  alt=""
+                  draggable={false}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                />
+                <motion.img
+                  src={exclamationMarkUrl}
+                  alt=""
+                  variants={exclamationMarkAnimation}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  draggable={false}
+                  style={{
+                    position: 'absolute',
+                    top: '14%',
+                    left: 'calc(50% - 8px)',
+                  }}
+                  />
+                </motion.div>
+              </Html>
+          {/* )} */}
       </group>
     </>
   )
