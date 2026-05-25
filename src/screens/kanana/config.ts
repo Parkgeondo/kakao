@@ -3,9 +3,6 @@ import * as THREE from 'three'
 // ── Public API ────────────────────────────────────────────────────────────────
 
 export interface KananaViewerHandle {
-  notifyTyping: () => void
-  /** 입력창 blur 시 호출 — BLUR_RETURN_MS 후 listen → idle 로 복귀 */
-  notifyBlur: () => void
   /** 입력창 포커스 동안 카메라를 캐릭터 쪽으로 줌인(true) / 해제 시 원위치(false) */
   setFocusZoom: (active: boolean) => void
   /** Gemini 응답 로딩 중(true) thinking 애니메이션 재생 / 종료 시(false) 복귀 */

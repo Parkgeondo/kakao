@@ -14,9 +14,6 @@ import {
   TURN_SPEED,
   IDLE_MIN_MS,
   IDLE_MAX_MS,
-  IDLE_RETURN_MS,
-  BLUR_RETURN_MS,
-  FADE,
   THINKING_FADE,
   FACING_OFFSET,
   CAMERA_FOLLOW_DAMPING,
@@ -24,6 +21,7 @@ import {
   CAMERA_ZOOM_DAMPING,
   HEAD_BUBBLE_HEIGHT,
 } from './config'
+import exclamationMarkUrl from '../../components/graphic/exclamationMark.svg'
 
 // ── 최단 경로 각도 보간 ───────────────────────────────────────────────────────
 
@@ -45,26 +43,26 @@ const DOT_STYLE: React.CSSProperties = {
 
 export function KananaModel({
   controlsRef,
-  animNotifyRef,
-  animBlurRef,
   sharedRef,
   focusActiveRef,
   thinkingActiveRef,
   thinkingActive,
-  talkingActiveRef,
   talkingActive,
   toScheduleNotifyRef,
+  showIntroBubble,
+  onIntroBubbleClick,
+  showDialog,
 }: {
   controlsRef: React.MutableRefObject<any>
-  animNotifyRef: React.MutableRefObject<(() => void) | null>
-  animBlurRef: React.MutableRefObject<(() => void) | null>
   sharedRef: React.MutableRefObject<SharedState>
   focusActiveRef: React.MutableRefObject<boolean>
   thinkingActiveRef: React.MutableRefObject<boolean>
   thinkingActive: boolean
-  talkingActiveRef: React.MutableRefObject<boolean>
   talkingActive: boolean
   toScheduleNotifyRef: React.MutableRefObject<(() => void) | null>
+  showIntroBubble: boolean
+  onIntroBubbleClick: () => void
+  showDialog: boolean
 }) {
   const groupRef = useRef<THREE.Group>(null)
   const { scene, animations } = useGLTF(KANANA_MODEL_URL)
@@ -87,9 +85,11 @@ export function KananaModel({
     toListen:   THREE.AnimationAction | null
     listen:     THREE.AnimationAction | null
     thinking:   THREE.AnimationAction | null
-    toSchedule: THREE.AnimationAction | null
-    current:    THREE.AnimationAction | null
-  }>({ idle: null, walk: null, toListen: null, listen: null, thinking: null, toSchedule: null, current: null })
+    toSchedule:  THREE.AnimationAction | null
+    scheduling:  THREE.AnimationAction | null
+    schedToIdle: THREE.AnimationAction | null
+    current:     THREE.AnimationAction | null
+  }>({ idle: null, walk: null, toListen: null, listen: null, thinking: null, toSchedule: null, scheduling: null, schedToIdle: null, current: null })
 
   const behavior = useRef<{
     mode:         Mode
@@ -134,7 +134,19 @@ export function KananaModel({
       }
     })
 
-    const box    = new THREE.Box3().setFromObject(scene)
+    // 센터링 바운딩박스 — 펜·노트(손 소품)는 비대칭이라 제외, 캐릭터 본체만 사용
+    // (소품 포함 시 노트가 더 커서 중심이 +X 로 쏠리고 캐릭터가 왼쪽으로 치우침)
+    const box = new THREE.Box3()
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      let isProp = false
+      let o: THREE.Object3D | null = obj
+      while (o) {
+        if (o.name === 'note' || o.name === 'pen') { isProp = true; break }
+        o = o.parent
+      }
+      if (!isProp) box.expandByObject(obj)
+    })
     const size   = box.getSize(new THREE.Vector3())
     const center = box.getCenter(new THREE.Vector3())
 
@@ -164,19 +176,34 @@ export function KananaModel({
       controlsRef.current.update()
     }
 
-    // 표정 아틀라스: wrapS/wrapT 세팅 후 ref에 저장 (애니메이션은 별도 effect)
-    const textures: THREE.Texture[] = []
+    // 표정 아틀라스: '나나표정' 머티리얼의 텍스처만 애니메이션 대상으로 한다.
+    // 이 텍스처는 몸통('나나머터리얼')·신발 등과 이미지를 공유하므로, 복제해서
+    // 얼굴 표정 머티리얼에만 독립 offset 을 부여한다 (몸·펜·노트는 영향 없음).
+    const exprMats = new Set<THREE.MeshStandardMaterial>()
     scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
         for (const m of mats) {
-          if (m.map && !textures.includes(m.map)) {
-            m.map.wrapS = THREE.RepeatWrapping
-            m.map.wrapT = THREE.RepeatWrapping
-            textures.push(m.map)
+          if (m && m.name === '나나표정') {
+            exprMats.add(m as THREE.MeshStandardMaterial)
           }
         }
       }
+    })
+    const textures: THREE.Texture[] = []
+    exprMats.forEach((m) => {
+      if (!m.map) return
+      let tex = m.map
+      // 최초 1회만 복제 (리마운트 시 중복 복제 방지)
+      if (!tex.userData.isExprClone) {
+        tex = m.map.clone()
+        tex.userData.isExprClone = true
+        tex.wrapS = THREE.RepeatWrapping
+        tex.wrapT = THREE.RepeatWrapping
+        tex.needsUpdate = true
+        m.map = tex
+      }
+      textures.push(tex)
     })
     texturesRef.current = textures
   }, [scene, camera, controlsRef, sharedRef])
@@ -196,7 +223,7 @@ export function KananaModel({
     }
 
     if (talkingActive) {
-      // talking: Y=768 ↔ 0 토글 반복 (350ms 간격)
+      // talking: Y=768 ↔ 0 토글 반복 (150ms 간격)
       let on = true
       setOffsetY(768 / imgH())
       const id = setInterval(() => {
@@ -216,14 +243,16 @@ export function KananaModel({
 
   // ── 애니메이션 셋업: idle / walk / listen 상태 머신 ──────────────────────────
   useEffect(() => {
-    const idle       = actions['Idle']           ?? null
-    const walk       = actions['walking']        ?? null
-    const toListen   = actions['Idle to listen'] ?? null
-    const listen     = actions['listen']         ?? null
-    const thinking   = actions['thinking']       ?? null
-    const toSchedule = actions['to schedule']    ?? null
+    const idle        = actions['Idle']               ?? null
+    const walk        = actions['walking']            ?? null
+    const toListen    = actions['Idle to listen']     ?? null
+    const listen      = actions['listen']             ?? null
+    const thinking    = actions['thinking']           ?? null
+    const toSchedule  = actions['to schedule']        ?? null
+    const scheduling  = actions['scheduling']         ?? null
+    const schedToIdle = actions['scheduling to idle'] ?? null
 
-    animRef.current = { idle, walk, toListen, listen, thinking, toSchedule, current: null }
+    animRef.current = { idle, walk, toListen, listen, thinking, toSchedule, scheduling, schedToIdle, current: null }
 
     if (!idle) console.warn('[Anim] Idle clip not found. Available:', Object.keys(actions))
     if (!walk) console.warn('[Anim] walking clip not found. Available:', Object.keys(actions))
@@ -232,44 +261,54 @@ export function KananaModel({
     behavior.current.mode = 'idle'
     behavior.current.nextActionAt = performance.now() + 1500
 
-    // to schedule 애니메이션 재생: 1회 재생 후 idle 복귀
+    // 스케줄 시퀀스: to schedule → scheduling(무한 반복) → scheduling to idle → idle
+    // scheduling 은 talkingActive 가 false 가 될 때까지(나나 대사 동안) 계속 반복.
+
     function playToSchedule() {
-      if (!toSchedule) return
+      const first = toSchedule ?? scheduling ?? schedToIdle
+      if (!first) return
       behavior.current.mode = 'toSchedule'
-      behavior.current.facing = 0
-      crossfade(toSchedule, false, 0.3)
+      // facing 은 스냅하지 않음 — useFrame 이 desiredFacing=0 으로 부드럽게 회전
+      crossfade(first, first === scheduling, 0.3)
     }
 
-    // to schedule 끝나면 idle 복귀
+    // to schedule 가 끝나면 scheduling 을 무한 반복.
+    // scheduling 종료는 talkingActive=false useEffect 가 schedToIdle 로 전환한다.
     const onFinished = (e: THREE.Event) => {
       const ev = e as unknown as { action: THREE.AnimationAction }
-      if (ev.action === animRef.current.toSchedule) {
+      const r  = animRef.current
+      if (behavior.current.mode !== 'toSchedule') return
+
+      if (ev.action === r.toSchedule) {
+        if (r.scheduling)       crossfade(r.scheduling, true, 0.3)
+        else if (r.schedToIdle) crossfade(r.schedToIdle, false, 0.3)
+      } else if (ev.action === r.schedToIdle) {
         behavior.current.mode = 'idle'
         behavior.current.nextActionAt = performance.now() + 1500
-        crossfade(animRef.current.idle, true, 0.4)
+        crossfade(r.idle, true, 0.4)
       }
+      // scheduling 은 무한 반복이라 'finished' 이벤트가 발생하지 않음
     }
     mixer.addEventListener('finished', onFinished as any)
 
-    function notifyTyping() {
-      // listen 애니메이션 없이 idle 유지
-    }
-
-    function notifyBlur() {
-      // no-op
-    }
-
-    animNotifyRef.current       = notifyTyping
-    animBlurRef.current         = notifyBlur
     toScheduleNotifyRef.current = playToSchedule
 
     return () => {
       mixer.removeEventListener('finished', onFinished as any)
-      animNotifyRef.current       = null
-      animBlurRef.current         = null
       toScheduleNotifyRef.current = null
     }
-  }, [actions, mixer, animNotifyRef, animBlurRef, toScheduleNotifyRef, thinkingActiveRef, crossfade])
+  }, [actions, mixer, toScheduleNotifyRef, crossfade])
+
+  // ── 대화창이 닫히면(showDialog=false) scheduling 반복 → scheduling to idle ──
+  // 텍스트 애니메이션이 끝나도 대화창이 열려 있는 한 scheduling 은 계속 반복된다.
+  useEffect(() => {
+    if (showDialog) return
+    const b = behavior.current
+    const r = animRef.current
+    if (b.mode === 'toSchedule' && r.current === r.scheduling && r.schedToIdle) {
+      crossfade(r.schedToIdle, false, 0.3)
+    }
+  }, [showDialog, crossfade])
 
   // ── 매 프레임: 랜덤 배회 + 카메라 추적 ──────────────────────────────────────
   useFrame((_, rawDelta) => {
@@ -367,9 +406,9 @@ export function KananaModel({
       ctrl.target.x += dx
       ctrl.target.z += dz
 
-      // 5) 입력창 포커스 시 줌인, 해제 시 복귀
+      // 5) 입력창 포커스 또는 대화창이 열려 있는 동안(showDialog) → 카메라 줌인
       const zs       = zoomState.current
-      const focusing = focusActiveRef.current
+      const focusing = focusActiveRef.current || showDialog
       if (focusing && !zs.captured) {
         zs.savedDist = camera.position.distanceTo(ctrl.target)
         zs.captured  = true
@@ -444,6 +483,41 @@ export function KananaModel({
             </div>
           </motion.div>
         </Html>
+
+        {/* 느낌표 이벤트 말풍선 — 머리 위를 따라다님. 클릭 시 스케줄 시퀀스 시작 */}
+        {showIntroBubble && (
+          <Html
+            style={{ transform: 'translate(-50%, -35%)', cursor: 'pointer' }}
+            zIndexRange={[30, 0]}
+          >
+            <div
+              onClick={onIntroBubbleClick}
+              style={{ position: 'relative', width: 366 / 3, height: 274 / 3 }}
+            >
+              <img
+                src={HEAD_BUBBLE_URL}
+                alt=""
+                draggable={false}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+              />
+              <img
+                src={exclamationMarkUrl}
+                alt=""
+                draggable={false}
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '43%',
+                  transform: 'translate(-50%, -50%)',
+                  height: 34,
+                  width: 'auto',
+                  pointerEvents: 'none',
+                  userSelect: 'none',
+                }}
+              />
+            </div>
+          </Html>
+        )}
       </group>
     </>
   )

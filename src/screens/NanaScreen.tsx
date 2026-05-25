@@ -24,6 +24,10 @@ function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void 
 
   const [activeIdx, setActiveIdx] = useState(0)
 
+  // onDone 을 ref 에 보관 — 부모 리렌더로 prop 이 바뀌어도 하이라이트 타이머가 리셋되지 않도록
+  const onDoneRef = useRef(onDone)
+  useEffect(() => { onDoneRef.current = onDone })
+
   useEffect(() => {
     setActiveIdx(0)
   }, [sentences])
@@ -31,14 +35,14 @@ function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void 
   useEffect(() => {
     // 문장이 1개이거나 이미 마지막이면 즉시 done
     if (sentences.length <= 1 || activeIdx >= sentences.length - 1) {
-      onDone?.()
+      onDoneRef.current?.()
       return
     }
     // 문장 길이에 비례한 표시 시간 (최소 600ms, 글자당 ~155ms)
     const ms = Math.max(600, sentences[activeIdx].length * 155)
     const t = setTimeout(() => setActiveIdx(i => i + 1), ms)
     return () => clearTimeout(t)
-  }, [activeIdx, sentences, onDone])
+  }, [activeIdx, sentences])
 
   if (sentences.length <= 1) return <>{text}</>
 
@@ -77,36 +81,31 @@ export default function NanaScreen() {
   const [input, setInput] = useState('')                         // 입력창 텍스트
   const [AIIsTyping, setAIIsTyping] = useState(false)            // Gemini 응답 대기 중
   const [isDetailOpen, setIsDetailOpen] = useState(false)        // 대화 기록 패널 열림 여부
+  const [isInputFocused, setIsInputFocused] = useState(false)    // 입력창 포커스(카메라 줌인) 여부
+  const [showDialog, setShowDialog] = useState(false)            // 나나 대화창 표시 여부
   const listRef = useRef<HTMLDivElement>(null)                    // 메시지 목록 스크롤용
   const kananaRef = useRef<KananaViewerHandle>(null)             // 3D 캐릭터 제어 핸들
-  const typingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null) // 포커스 유지 인터벌
   const configured = isGeminiConfigured()                        // API 키 설정 여부
 
-  // 입력창이 포커스된 동안 listen 애니메이션 유지 + 카메라 줌인
+  // 나나 말하기 on/off — 캐릭터 표정·카메라 줌 토글. 켜질 때 대화창을 연다.
+  // 대화창은 텍스트 애니메이션이 끝나도 닫히지 않고, 입력창 blur 시에만 닫힌다.
+  const applyTalking = (active: boolean) => {
+    if (active) setShowDialog(true)
+    kananaRef.current?.setTalking(active)
+  }
+
+  // 입력창 포커스: 카메라 줌인 + 이벤트 말풍선 숨김
   const handleInputFocus = () => {
-    kananaRef.current?.notifyTyping()
+    setIsInputFocused(true)
     kananaRef.current?.setFocusZoom(true)
-    if (typingIntervalRef.current) clearInterval(typingIntervalRef.current)
-    typingIntervalRef.current = setInterval(() => {
-      kananaRef.current?.notifyTyping()
-    }, 1000)
   }
 
-  // 입력창 blur: 줌아웃 복귀 + 인터벌 정리
+  // 입력창 blur: 카메라 줌아웃 복귀 + 대화창 닫기
   const handleInputBlur = () => {
+    setIsInputFocused(false)
+    setShowDialog(false)
     kananaRef.current?.setFocusZoom(false)
-    kananaRef.current?.notifyBlur()
-    if (typingIntervalRef.current) {
-      clearInterval(typingIntervalRef.current)
-      typingIntervalRef.current = null
-    }
   }
-
-  useEffect(() => {
-    return () => {
-      if (typingIntervalRef.current) clearInterval(typingIntervalRef.current)
-    }
-  }, [])
 
   // Gemini 응답 로딩 중에는 thinking 애니메이션 재생
   useEffect(() => {
@@ -124,20 +123,20 @@ export default function NanaScreen() {
     }
   }, [messages, AIIsTyping, isDetailOpen])
 
-  // ── 인트로 말풍선 클릭 ────────────────────────────────────────────────────────
+  // ── 느낌표 이벤트 말풍선 클릭 ─────────────────────────────────────────────────
+  // 클릭 시: 말풍선 숨김 → 스케줄 애니메이션 재생 → scheduling 구간(~1.2초 후)에
+  // 맞춰 나나 메시지 표시. 얼굴 표정 토글은 KananaModel 의 scheduling 구간이 처리함.
   const handleIntroBubbleClick = () => {
     setShowIntroBubble(false)
     kananaRef.current?.playToSchedule()
-    kananaRef.current?.setFocusZoom(true)
-    // 애니메이션 시작 후 0.6초 뒤에 나나 메시지 표시
     setTimeout(() => {
-      kananaRef.current?.setTalking(true)
+      applyTalking(true)
       setMessages([{
         id: `n-${Date.now()}`,
         type: 'nana',
-        text: '안녕하세요! 00님, 오늘의 스케줄은 15시 잠실 약속이 있습니다. 선크림을 잊지 말아주세요!',
+        text: '오늘은 15시 잠실점에서 친구들과 약속이 있습니다. 선크림을 꼭 챙겨가세요!',
       }])
-    }, 600)
+    }, 1200)
   }
 
   // ── 메시지 전송 ──────────────────────────────────────────────────────────────
@@ -174,7 +173,7 @@ export default function NanaScreen() {
 
     try {
       const reply = await sendMessageToNana(text)
-      kananaRef.current?.setTalking(true)  // 텍스트 순환 시작 → 표정 토글
+      applyTalking(true)  // 텍스트 순환 시작 → 표정 토글
       setMessages((prev) => [
         ...prev,
         {
@@ -254,39 +253,8 @@ export default function NanaScreen() {
     )
   }
 
-  // ── 임시 디버그 버튼 핸들러 ──
-  const DEBUG_MSG_ID = 'debug-nana'
-  const debugNanaVisible = messages.some((m) => m.id === DEBUG_MSG_ID)
-  const debugToggleNana = () => {
-    if (debugNanaVisible) {
-      setMessages((prev) => prev.filter((m) => m.id !== DEBUG_MSG_ID))
-    } else {
-      setMessages((prev) => [
-        ...prev,
-        { id: DEBUG_MSG_ID, type: 'nana', text: '안녕! 이건 테스트 말풍선이에요, 혹시 오늘의 스케줄은 무엇인지 아세요? 바로 밥먹기' },
-      ])
-    }
-  }
-  const debugToggleTyping = () => setAIIsTyping((v) => !v)
-
   return (
     <div style={s.container}>
-      {/* ── 임시 디버그 버튼 ── */}
-      <div style={{ position: 'absolute', top: 12, right: 12, zIndex: 999, display: 'flex', gap: 6 }}>
-        <button
-          onClick={debugToggleNana}
-          style={{ padding: '4px 10px', fontSize: 12, background: debugNanaVisible ? '#e05555' : '#5b8def', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', opacity: 0.85 }}
-        >
-          {debugNanaVisible ? '💬 답변 숨기기' : '💬 나나 답변'}
-        </button>
-        <button
-          onClick={debugToggleTyping}
-          style={{ padding: '4px 10px', fontSize: 12, background: AIIsTyping ? '#f0a500' : '#888', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', opacity: 0.85 }}
-        >
-          {AIIsTyping ? '⏳ 타이핑 중' : '⏸ 타이핑 OFF'}
-        </button>
-      </div>
-
       {/* 상단 헤더 아이콘 */}
       <div style={s.topBar}>
         <div style={{ flex: 1 }} />
@@ -302,21 +270,17 @@ export default function NanaScreen() {
       </div>
 
       <div style={s.characterArea}>
-        <KananaViewer ref={kananaRef} />
-        {/* 인트로 말풍선: 앱 시작 시 캐릭터 머리 위에 표시, 클릭 시 인트로 시퀀스 시작 */}
-        {showIntroBubble && (
-          <div style={s.introBubbleWrap} onClick={handleIntroBubbleClick}>
-            <div style={s.introBubble}>
-              <span style={s.introBubbleText}>안녕하세요 👋</span>
-              <div style={s.introBubbleTail} />
-            </div>
-          </div>
-        )}
+        <KananaViewer
+          ref={kananaRef}
+          showIntroBubble={showIntroBubble && !isInputFocused}
+          onIntroBubbleClick={handleIntroBubbleClick}
+          showDialog={showDialog}
+        />
       </div>
 
       {/* 메인: 가장 마지막 나나 메시지만 표시 */}
       <div style={s.mainBubbleArea}>
-        {latestDisplay?.type === 'greeting' && (
+        {showDialog && latestDisplay?.type === 'greeting' && (
           <div style={s.greetingWrap}>
             <div style={s.greetingBubble}>
               <span style={s.greetingText}>{latestDisplay.text}</span>
@@ -324,7 +288,7 @@ export default function NanaScreen() {
             </div>
           </div>
         )}
-        {latestDisplay?.type === 'nana' && (
+        {showDialog && latestDisplay?.type === 'nana' && (
           <div style={s.nanaWrap}>
             <div style={s.nanaRow}>
               <button
@@ -342,7 +306,7 @@ export default function NanaScreen() {
               <div style={s.nanaText}>
                 <AnimatedNanaText
                   text={latestDisplay.text}
-                  onDone={() => kananaRef.current?.setTalking(false)}
+                  onDone={() => applyTalking(false)}
                 />
               </div>
               {latestDisplay.routine && (

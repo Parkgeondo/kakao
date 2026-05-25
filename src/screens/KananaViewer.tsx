@@ -5,11 +5,10 @@
  * KananaViewer: forwardRef 컴포넌트. NanaScreen에서 ref로 캐릭터 상태를 제어함
  *
  * 외부에서 ref.current 를 통해 사용할 수 있는 메서드 (KananaViewerHandle):
- *   notifyTyping()        — 입력 중 신호 전달
- *   notifyBlur()          — 입력창 blur 신호
  *   setFocusZoom(bool)    — 입력 포커스 시 카메라 줌인/줌아웃
  *   setThinking(bool)     — Gemini 응답 대기 중 thinking 애니메이션 토글
  *   setTalking(bool)      — 나나 답변 텍스트 순환 중 표정 토글
+ *   playToSchedule()      — 인트로 "to schedule" 애니메이션 1회 재생
  */
 import React, { forwardRef, useImperativeHandle, useRef, useState, Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
@@ -29,23 +28,23 @@ import {
 // Canvas 내부 씬: 조명 · 그림자 바닥 · 캐릭터 · 바닥 텍스처 · OrbitControls
 
 function KananaScene({
-  animNotifyRef,
-  animBlurRef,
   focusActiveRef,
   thinkingActiveRef,
   thinkingActive,
-  talkingActiveRef,
   talkingActive,
   toScheduleNotifyRef,
+  showIntroBubble,
+  onIntroBubbleClick,
+  showDialog,
 }: {
-  animNotifyRef:        React.MutableRefObject<(() => void) | null>
-  animBlurRef:          React.MutableRefObject<(() => void) | null>
   focusActiveRef:       React.MutableRefObject<boolean>
   thinkingActiveRef:    React.MutableRefObject<boolean>
   thinkingActive:       boolean
-  talkingActiveRef:     React.MutableRefObject<boolean>
   talkingActive:        boolean
   toScheduleNotifyRef:  React.MutableRefObject<(() => void) | null>
+  showIntroBubble:      boolean
+  onIntroBubbleClick:   () => void
+  showDialog:           boolean
 }) {
   const controlsRef = useRef<any>(null)
   // KananaModel ↔ FloorTexture 간 캐릭터 위치·크기 공유용 ref
@@ -83,15 +82,15 @@ function KananaScene({
       <Suspense fallback={null}>
         <KananaModel
           controlsRef={controlsRef}
-          animNotifyRef={animNotifyRef}
-          animBlurRef={animBlurRef}
           sharedRef={sharedRef}
           focusActiveRef={focusActiveRef}
           thinkingActiveRef={thinkingActiveRef}
           thinkingActive={thinkingActive}
-          talkingActiveRef={talkingActiveRef}
           talkingActive={talkingActive}
           toScheduleNotifyRef={toScheduleNotifyRef}
+          showIntroBubble={showIntroBubble}
+          onIntroBubbleClick={onIntroBubbleClick}
+          showDialog={showDialog}
         />
         {/* 캐릭터 주변 원형 노출 바닥 텍스처 */}
         <FloorTexture sharedRef={sharedRef} />
@@ -111,22 +110,21 @@ function KananaScene({
 // forwardRef로 NanaScreen에 ref를 노출하고, 내부 상태를 ref·state 이중으로 관리.
 // ref: 매 프레임 비동기 접근 / state: React 렌더링 트리거 필요 시 사용
 
-const KananaViewer = forwardRef<KananaViewerHandle>((_, ref) => {
+const KananaViewer = forwardRef<KananaViewerHandle, {
+  showIntroBubble: boolean
+  onIntroBubbleClick: () => void
+  showDialog: boolean
+}>(({ showIntroBubble, onIntroBubbleClick, showDialog }, ref) => {
   // 애니메이션 콜백 ref (KananaModel이 마운트 후 할당)
-  const animNotifyRef        = useRef<(() => void) | null>(null)
-  const animBlurRef          = useRef<(() => void) | null>(null)
   const toScheduleNotifyRef  = useRef<(() => void) | null>(null)
   // 상태 ref (useFrame에서 즉시 읽기용) + state (React 렌더 트리거용)
   const focusActiveRef    = useRef(false)
   const thinkingActiveRef = useRef(false)
-  const talkingActiveRef  = useRef(false)
   const [thinkingActive, setThinkingActive] = useState(false)
   const [talkingActive,  setTalkingActive]  = useState(false)
 
   // NanaScreen에서 ref.current.xxx() 로 호출할 수 있는 공개 API
   useImperativeHandle(ref, () => ({
-    notifyTyping: () => animNotifyRef.current?.(),
-    notifyBlur:   () => animBlurRef.current?.(),
     setFocusZoom: (active: boolean) => {
       focusActiveRef.current = active
     },
@@ -135,7 +133,6 @@ const KananaViewer = forwardRef<KananaViewerHandle>((_, ref) => {
       setThinkingActive(active)
     },
     setTalking: (active: boolean) => {
-      talkingActiveRef.current = active
       setTalkingActive(active)
     },
     playToSchedule: () => toScheduleNotifyRef.current?.(),
@@ -143,31 +140,6 @@ const KananaViewer = forwardRef<KananaViewerHandle>((_, ref) => {
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      {/* ── 임시 디버그 버튼 ── */}
-      <button
-        onClick={() => {
-          const next = !thinkingActive
-          thinkingActiveRef.current = next
-          setThinkingActive(next)
-        }}
-        style={{
-          position: 'absolute',
-          top: 12,
-          left: 12,
-          zIndex: 999,
-          padding: '4px 10px',
-          fontSize: 12,
-          background: thinkingActive ? '#7ab8d4' : '#0F1417',
-          color: '#fff',
-          border: 'none',
-          borderRadius: 6,
-          cursor: 'pointer',
-          opacity: 0.8,
-        }}
-      >
-        {thinkingActive ? '🔵 thinking ON' : '⚫ thinking OFF'}
-      </button>
-
       <Canvas
         shadows={{ type: THREE.PCFSoftShadowMap }}
         camera={{ fov: 40, near: 0.1, far: 100, position: [3, 2.2, 4] }}
@@ -180,14 +152,14 @@ const KananaViewer = forwardRef<KananaViewerHandle>((_, ref) => {
         style={{ width: '100%', height: '100%' }}
       >
         <KananaScene
-          animNotifyRef={animNotifyRef}
-          animBlurRef={animBlurRef}
           focusActiveRef={focusActiveRef}
           thinkingActiveRef={thinkingActiveRef}
           thinkingActive={thinkingActive}
-          talkingActiveRef={talkingActiveRef}
           talkingActive={talkingActive}
           toScheduleNotifyRef={toScheduleNotifyRef}
+          showIntroBubble={showIntroBubble}
+          onIntroBubbleClick={onIntroBubbleClick}
+          showDialog={showDialog}
         />
       </Canvas>
     </div>
