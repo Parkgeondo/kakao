@@ -2,7 +2,7 @@ import type { Variants, Transition } from 'framer-motion'
 
 /** 짧고 가벼운 ease (퇴장/페이드 등) */
 export const easeQuick: Transition = {
-  duration: 0.4,
+  duration: 0.2,
 }
 
 /** 말풍선 로딩 점 — y -4↔-14 바운스 반복, custom 인덱스(0|1|2)로 차등 딜레이 */
@@ -28,4 +28,22 @@ export const characterHeadBubble: Variants = {
   initial: {  opacity: 1, scaleX: 0, scaleY: 0 },
   animate: {  opacity: 1, scaleX: [0, 1.2, 0.8 ,1], scaleY: [0, 0.8, 1.2 ,1], transition: easeQuick },
   exit: {  opacity: 1, scaleX: 0, scaleY: 0, transition: easeQuick },
+}
+
+/** 느낌표 애니메이션 — 바운스·스케일 펄스 무한 반복 */
+const EXCLAMATION_DURATION = 0.5
+
+export const exclamationMarkAnimation: Variants = {
+  initial: { y: 0, scaleX: 0.8, scaleY: 0.8 },
+  animate: {
+    y: [2, 2, -4, -4, 2],
+    scaleX: [0.9,0.8, 0.7, 0.8, 0.9],
+    scaleY: [0.7,0.8, 0.9, 0.8, 0.7],
+    transition: {
+      duration: EXCLAMATION_DURATION,
+      repeat: Infinity,
+      ease: 'easeOut',
+    },
+  },
+  exit: { y: 0, scaleX: 0, scaleY: 0, transition: easeQuick },
 }

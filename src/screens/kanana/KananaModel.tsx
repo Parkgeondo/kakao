@@ -22,6 +22,7 @@ import {
   HEAD_BUBBLE_HEIGHT,
 } from './config'
 import exclamationMarkUrl from '../../components/graphic/exclamationMark.svg'
+import { exclamationMarkAnimation } from '../../animations/variants'
 
 // ── 최단 경로 각도 보간 ───────────────────────────────────────────────────────
 
@@ -490,8 +491,12 @@ export function KananaModel({
             style={{ transform: 'translate(-50%, -35%)', cursor: 'pointer' }}
             zIndexRange={[30, 0]}
           >
-            <div
+            <motion.div
               onClick={onIntroBubbleClick}
+              variants={exclamationMarkAnimation}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               style={{ position: 'relative', width: 366 / 3, height: 274 / 3 }}
             >
               <img
@@ -500,22 +505,21 @@ export function KananaModel({
                 draggable={false}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
               />
-              <img
+              <motion.img
                 src={exclamationMarkUrl}
                 alt=""
+                variants={exclamationMarkAnimation}
+                initial="initial"
+                animate="animate"
+                exit="exit"
                 draggable={false}
                 style={{
                   position: 'absolute',
-                  left: '50%',
-                  top: '43%',
-                  transform: 'translate(-50%, -50%)',
-                  height: 34,
-                  width: 'auto',
-                  pointerEvents: 'none',
-                  userSelect: 'none',
+                  top: '14%',
+                  left: 'calc(50% - 8px)',
                 }}
               />
-            </div>
+            </motion.div>
           </Html>
         )}
       </group>

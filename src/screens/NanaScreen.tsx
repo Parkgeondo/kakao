@@ -100,11 +100,13 @@ export default function NanaScreen() {
     kananaRef.current?.setFocusZoom(true)
   }
 
-  // 입력창 blur: 카메라 줌아웃 복귀 + 대화창 닫기
-  const handleInputBlur = () => {
+  // 줌인 해제 — 카메라 줌아웃 + 대화창 닫기 + 표정 토글 정지.
+  // 입력창 blur 또는 캐릭터 영역 클릭 시 호출.
+  const exitZoom = () => {
     setIsInputFocused(false)
     setShowDialog(false)
     kananaRef.current?.setFocusZoom(false)
+    kananaRef.current?.setTalking(false)
   }
 
   // Gemini 응답 로딩 중에는 thinking 애니메이션 재생
@@ -279,7 +281,10 @@ export default function NanaScreen() {
       </div>
 
       {/* 메인: 가장 마지막 나나 메시지만 표시 */}
-      <div style={s.mainBubbleArea}>
+      <div
+        style={s.mainBubbleArea}
+        onClick={(e) => { if (e.target === e.currentTarget) exitZoom() }}
+      >
         {showDialog && latestDisplay?.type === 'greeting' && (
           <div style={s.greetingWrap}>
             <div style={s.greetingBubble}>
@@ -330,7 +335,7 @@ export default function NanaScreen() {
         value={input}
         onChange={setInput}
         onFocus={handleInputFocus}
-        onBlur={handleInputBlur}
+        onBlur={exitZoom}
         onKeyDown={handleKeyDown}
         onSend={sendMessage}
         configured={configured}
@@ -380,7 +385,7 @@ export default function NanaScreen() {
           value={input}
           onChange={setInput}
           onFocus={handleInputFocus}
-          onBlur={handleInputBlur}
+          onBlur={exitZoom}
           onKeyDown={handleKeyDown}
           onSend={sendMessage}
           configured={configured}
