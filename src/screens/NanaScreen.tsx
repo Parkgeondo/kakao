@@ -15,42 +15,40 @@ import alarmIcon from '../components/icons/header/alarm.svg'
 import menuIcon from '../components/icons/header/menu.svg'
 import { kananaDialogAnimation } from '../animations/variants'
 
-// ── 문장 순환 하이라이트 컴포넌트 ──────────────────────────────────────────────
-// 텍스트를 문장 단위로 쪼개고, 문장 길이에 비례한 시간 동안 순서대로 하이라이트함
+// ── 글자 순환 하이라이트 컴포넌트 ──────────────────────────────────────────────
+// 텍스트를 글자 단위로 쪼개고, 일정 간격으로 한 글자씩 순서대로 하이라이트함
+
+const CHAR_REVEAL_MS = 80  // 글자당 표시 간격 (작을수록 빠름)
 
 function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void }) {
-  const sentences = useMemo(() => {
-    // 마침표·물음표·느낌표·쉼표 뒤 공백 기준으로 분리, 빈 항목 제거
-    return text.split(/(?<=[.!?。？！,，])\s+/).map(s => s.trim()).filter(Boolean)
-  }, [text])
+  // 글자 단위로 분해 (서로게이트 페어·이모지 안전)
+  const chars = useMemo(() => Array.from(text), [text])
 
   const [activeIdx, setActiveIdx] = useState(0)
 
-  // onDone 을 ref 에 보관 — 부모 리렌더로 prop 이 바뀌어도 하이라이트 타이머가 리셋되지 않도록
+  // onDone 을 ref 에 보관 — 부모 리렌더로 prop 이 바뀌어도 타이머가 리셋되지 않도록
   const onDoneRef = useRef(onDone)
   useEffect(() => { onDoneRef.current = onDone })
 
   useEffect(() => {
     setActiveIdx(0)
-  }, [sentences])
+  }, [chars])
 
   useEffect(() => {
-    // 문장이 1개이거나 이미 마지막이면 즉시 done
-    if (sentences.length <= 1 || activeIdx >= sentences.length - 1) {
+    // 글자가 1개 이하이거나 마지막 글자에 도달하면 즉시 done
+    if (chars.length <= 1 || activeIdx >= chars.length - 1) {
       onDoneRef.current?.()
       return
     }
-    // 문장 길이에 비례한 표시 시간 (최소 600ms, 글자당 ~155ms)
-    const ms = Math.max(600, sentences[activeIdx].length * 155)
-    const t = setTimeout(() => setActiveIdx(i => i + 1), ms)
+    const t = setTimeout(() => setActiveIdx((i) => i + 1), CHAR_REVEAL_MS)
     return () => clearTimeout(t)
-  }, [activeIdx, sentences])
+  }, [activeIdx, chars])
 
-  if (sentences.length <= 1) return <>{text}</>
+  if (chars.length === 0) return null
 
   return (
     <>
-      {sentences.map((sentence, i) => (
+      {chars.map((ch, i) => (
         <span
           key={i}
           style={{
@@ -59,7 +57,7 @@ function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void 
             transition: 'color 0.35s ease',
           }}
         >
-          {sentence}{i < sentences.length - 1 ? ' ' : ''}
+          {ch}
         </span>
       ))}
     </>
@@ -396,7 +394,6 @@ export default function NanaScreen() {
             </div>
           )}
         </div>
-
         <InputBar
           value={input}
           onChange={setInput}
@@ -416,7 +413,6 @@ export default function NanaScreen() {
           }
         />
       </div>
-
       <style>{`
         @keyframes nanaDot {
           0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }

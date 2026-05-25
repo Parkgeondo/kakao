@@ -516,11 +516,11 @@ export function KananaModel({
                     position: 'absolute',
                     top: '14%',
                     left: 'calc(50% - 8px)',
-                  }}
-                  />
-                </motion.div>
-              </Html>
-          {/* )} */}
+                }}
+              />
+            </motion.div>
+          </Html>
+        {/* )} */}
       </group>
     </>
   )

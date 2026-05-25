@@ -44,9 +44,10 @@ export const exclamationMarkAnimation: Variants = {
   exit: { y: 0, scaleX: 0, scaleY: 0, transition: easeQuick },
 }
 
-/** 카나나 대화창*/
+
+/** 나나 대화창 — 아래에서 팝업처럼 등장/퇴장 (기본값, 자유롭게 수정) */
 export const kananaDialogAnimation: Variants = {
-  initial: { scaleX: 0.9, scaleY: 0.9, opacity: 0 },
-  animate: { scaleX: [0.9, 1.1, 0.9 ,1], scaleY: [1.1, 0.9, 1.1 ,1], opacity: 1, transition: easeQuick },
-  exit: { scaleX: 0.9, scaleY: 0.9, opacity: 0, transition: easeQuick },
+  initial: { opacity: 0, scale: 0.85, y: 8 },
+  animate: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.3, ease: 'easeOut' } },
+  exit: { opacity: 0, scale: 0.85, y: 8, transition: easeQuick },
 }
