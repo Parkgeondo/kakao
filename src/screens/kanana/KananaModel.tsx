@@ -494,7 +494,7 @@ export function KananaModel({
                 onClick={onIntroBubbleClick}
                 variants={exclamationMarkAnimation}
                 initial="initial"
-                animate={showIntroBubble ? 'animate' : 'exit'}
+                animate={showIntroBubble ? 'initial' : 'exit'}
                 exit="exit"
                 style={{ position: 'relative', width: 366 / 3, height: 274 / 3 }}
               >
@@ -514,7 +514,7 @@ export function KananaModel({
                   draggable={false}
                   style={{
                     position: 'absolute',
-                    top: '14%',
+                    top: '14%', 
                     left: 'calc(50% - 8px)',
                 }}
               />

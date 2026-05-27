@@ -9,6 +9,7 @@ import KananaViewer, { KananaViewerHandle } from './KananaViewer'
 import { AnimatePresence, motion } from 'framer-motion'
 import InputBar from '../components/InputBar'
 import micButtonIcon from '../components/buttons/mic_Button.svg'
+import backButtonIcon from '../components/buttons/backButton.svg'
 import toChatLogIcon from '../components/buttons/toChatLog.svg'
 import drawingIcon from '../components/icons/header/drawing.svg'
 import alarmIcon from '../components/icons/header/alarm.svg'
@@ -25,6 +26,7 @@ function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void 
   const chars = useMemo(() => Array.from(text), [text])
 
   const [activeIdx, setActiveIdx] = useState(0)
+  const activeRef = useRef<HTMLSpanElement>(null)
 
   // onDone 을 ref 에 보관 — 부모 리렌더로 prop 이 바뀌어도 타이머가 리셋되지 않도록
   const onDoneRef = useRef(onDone)
@@ -44,6 +46,28 @@ function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void 
     return () => clearTimeout(t)
   }, [activeIdx, chars])
 
+  // 활성 글자가 스크롤 컨테이너 밖이면 보이도록 즉시 스크롤
+  // nearest overflow:auto/scroll 조상만 움직이고 페이지 스크롤은 건드리지 않음
+  useEffect(() => {
+    const el = activeRef.current
+    if (!el) return
+    let parent: HTMLElement | null = el.parentElement
+    while (parent) {
+      const overflowY = getComputedStyle(parent).overflowY
+      if (overflowY === 'auto' || overflowY === 'scroll') break
+      parent = parent.parentElement
+    }
+    if (!parent) return
+    const elRect = el.getBoundingClientRect()
+    const parentRect = parent.getBoundingClientRect()
+    const margin = 8
+    if (elRect.bottom > parentRect.bottom - margin) {
+      parent.scrollTop += elRect.bottom - parentRect.bottom + margin
+    } else if (elRect.top < parentRect.top + margin) {
+      parent.scrollTop -= parentRect.top + margin - elRect.top
+    }
+  }, [activeIdx])
+
   if (chars.length === 0) return null
 
   return (
@@ -51,6 +75,7 @@ function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void 
       {chars.map((ch, i) => (
         <span
           key={i}
+          ref={i === activeIdx ? activeRef : undefined}
           style={{
             color: i <= activeIdx ? '#1a2332' : '#b8cad8',
             fontWeight: i <= activeIdx ? 600 : 400,
@@ -71,6 +96,18 @@ interface NanaMessage {
   type: 'greeting' | 'nana' | 'user' | 'error'
   text: string
   routine?: string[]   // 루틴 항목 리스트 (선택)
+  createdAt?: number   // 생성 시각 (epoch ms) — 대화 기록 타임스탬프용
+}
+
+// epoch ms → "오전/오후 H:MM" 포맷
+function formatTimestamp(ts?: number): string {
+  if (!ts) return ''
+  const d = new Date(ts)
+  const h24 = d.getHours()
+  const m = d.getMinutes().toString().padStart(2, '0')
+  const isPM = h24 >= 12
+  const h12 = ((h24 + 11) % 12) + 1
+  return `${isPM ? '오후' : '오전'} ${h12}:${m}`
 }
 
 export default function NanaScreen() {
@@ -136,6 +173,7 @@ export default function NanaScreen() {
         id: `n-${Date.now()}`,
         type: 'nana',
         text: '오늘은 15시 잠실점에서 친구들과 약속이 있습니다. 선크림을 꼭 챙겨가세요!',
+        createdAt: Date.now(),
       }])
     }, 1200)
   }
@@ -150,6 +188,7 @@ export default function NanaScreen() {
       id: `u-${Date.now()}`,
       type: 'user',
       text,
+      createdAt: Date.now(),
     }
     setMessages((prev) => [...prev, userMsg])
     setInput('')
@@ -165,6 +204,7 @@ export default function NanaScreen() {
             type: 'error',
             text:
               'Gemini API 키가 설정되어 있지 않아요.\n.env 파일에 VITE_GEMINI_API_KEY를 추가하고 개발서버를 재시작해주세요.',
+            createdAt: Date.now(),
           },
         ])
         setAIIsTyping(false)
@@ -181,6 +221,7 @@ export default function NanaScreen() {
           id: `n-${Date.now()}`,
           type: 'nana',
           text: reply,
+          createdAt: Date.now(),
         },
       ])
     } catch (err) {
@@ -191,6 +232,7 @@ export default function NanaScreen() {
           id: `e-${Date.now()}`,
           type: 'error',
           text: `메시지 전송 중 오류가 발생했어요: ${errMsg}`,
+          createdAt: Date.now(),
         },
       ])
     } finally {
@@ -206,37 +248,28 @@ export default function NanaScreen() {
   }
 
   // 채팅 기록(자세히 보기 패널)에서 메시지 한 건 렌더
+  // 참고 이미지의 카카오톡 스타일 — 나나: 아바타+이름+plain 텍스트, 유저: 라이트 라벤더 말풍선
   const renderHistoryItem = (msg: NanaMessage) => {
-    if (msg.type === 'greeting') {
+    if (msg.type === 'nana' || msg.type === 'greeting') {
       return (
-        <div key={msg.id} style={s.greetingWrap}>
-          <div style={s.greetingBubble}>
-            <span style={s.greetingText}>{msg.text}</span>
-            <div style={s.greetingTail} />
+        <div key={msg.id} style={s.historyNanaWrap}>
+          <div style={s.historyNanaHeader}>
+            <div style={s.historyNanaAvatar} aria-hidden />
+            <span style={s.historyNanaName}>나나</span>
           </div>
-        </div>
-      )
-    }
-    if (msg.type === 'nana') {
-      return (
-        <div key={msg.id} style={s.nanaWrap}>
-          <div style={s.nanaRow}>
-            <div style={s.nanaTag} />
-          </div>
-          <div style={s.nanaBubble}>
-            <div style={s.nanaText}>
-              <AnimatedNanaText text={msg.text} />
+          <div style={s.historyNanaText}>{msg.text}</div>
+          {msg.routine && msg.routine.length > 0 && (
+            <div style={s.historyActionList}>
+              {msg.routine.map((item, idx) => (
+                <button key={idx} type="button" style={s.historyActionBtn}>
+                  {item}
+                </button>
+              ))}
             </div>
-            {msg.routine && (
-              <ol style={s.routineList}>
-                {msg.routine.map((item, idx) => (
-                  <li key={idx} style={s.routineItem}>
-                    {idx + 1}. {item}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
+          )}
+          {msg.createdAt && (
+            <span style={s.historyTimestamp}>{formatTimestamp(msg.createdAt)}</span>
+          )}
         </div>
       )
     }
@@ -247,9 +280,13 @@ export default function NanaScreen() {
         </div>
       )
     }
+    // user
     return (
-      <div key={msg.id} style={s.userWrap}>
-        <div style={s.userBubble}>{msg.text}</div>
+      <div key={msg.id} style={s.historyUserWrap}>
+        <div style={s.historyUserBubble}>{msg.text}</div>
+        {msg.createdAt && (
+          <span style={s.historyTimestamp}>{formatTimestamp(msg.createdAt)}</span>
+        )}
       </div>
     )
   }
@@ -284,60 +321,59 @@ export default function NanaScreen() {
         style={s.mainBubbleArea}
         onClick={(e) => { if (e.target === e.currentTarget) exitZoom() }}
       >
-        <AnimatePresence>
-          {showDialog && latestDisplay?.type === 'greeting' && (
+        <AnimatePresence mode="popLayout">
+          <motion.div style={s.nanaRow} key="nana-row" layout>
+            <button
+              onClick={() => setIsDetailOpen(true)}
+              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+              aria-label="전체 메세지 보기"
+            >
+              <img src={toChatLogIcon} alt="" />
+            </button>
+          </motion.div>
+          {showDialog && latestDisplay && (
             <motion.div
+              layout
               key={latestDisplay.id}
-              style={{ ...s.greetingWrap, transformOrigin: 'left bottom' }}
+              style={{
+                ...(latestDisplay.type === 'greeting' ? s.greetingWrap : s.nanaWrap),
+                transformOrigin: latestDisplay.type === 'greeting' ? 'left bottom' : 'center bottom',
+              }}
               variants={kananaDialogAnimation}
               initial="initial"
               animate="animate"
               exit="exit"
             >
-              <div style={s.greetingBubble}>
-                <span style={s.greetingText}>{latestDisplay.text}</span>
-                <div style={s.greetingTail} />
-              </div>
-            </motion.div>
-          )}
-          {showDialog && latestDisplay?.type === 'nana' && (
-            <motion.div
-              key={latestDisplay.id}
-              style={{ ...s.nanaWrap, transformOrigin: 'center bottom' }}
-              variants={kananaDialogAnimation}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              <div style={s.nanaRow}>
-                <button
-                  onClick={() => setIsDetailOpen(true)}
-                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                  aria-label="전체 메세지 보기"
-                >
-                  <img src={toChatLogIcon} alt="" />
-                </button>
-              </div>
-              <div style={s.nanaBubble}>
-                <div style={s.nanaTag}>
-                  <p style={s.nanaTagText}>나나</p>
+              {latestDisplay.type === 'greeting' ? (
+                <div style={s.greetingBubble}>
+                  <span style={s.greetingText}>{latestDisplay.text}</span>
+                  <div style={s.greetingTail} />
                 </div>
-                <div style={s.nanaText}>
-                  <AnimatedNanaText
-                    text={latestDisplay.text}
-                    onDone={() => applyTalking(false)}
-                  />
-                </div>
-                {latestDisplay.routine && (
-                  <ol style={s.routineList}>
-                    {latestDisplay.routine.map((item, idx) => (
-                      <li key={idx} style={s.routineItem}>
-                        {idx + 1}. {item}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
+              ) : (
+                <>
+                  {/* nanaTag는 overflow 영역 바깥에 두어 잘리지 않게 함 */}
+                  <div style={s.nanaBubble}>
+                    <div style={s.nanaText}>
+                      <AnimatedNanaText
+                        text={latestDisplay.text}
+                        onDone={() => applyTalking(false)}
+                      />
+                    </div>
+                    {latestDisplay.routine && (
+                      <ol style={s.routineList}>
+                        {latestDisplay.routine.map((item, idx) => (
+                          <li key={idx} style={s.routineItem}>
+                            {idx + 1}. {item}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                  <div style={s.nanaTag}>
+                    <p style={s.nanaTagText}>나나</p>
+                  </div>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -364,32 +400,32 @@ export default function NanaScreen() {
           transform: isDetailOpen ? 'translateX(0)' : 'translateX(100%)',
         }}
       >
-        <div style={s.detailHeader}>
+        <div style={s.historyHeader}>
           <button
-            style={s.detailBackBtn}
+            style={s.historyHeaderBtn}
             onClick={() => setIsDetailOpen(false)}
             aria-label="뒤로"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d3a55" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
+            <img src={backButtonIcon} alt="" width={12} height={22} />
           </button>
-          <span style={s.detailTitle}>대화 기록</span>
+          <span style={s.historyHeaderTitle}>나나</span>
+          <button style={s.historyHeaderBtn} aria-label="메뉴">
+            <img src={menuIcon} alt="" width={30} height={30} />
+          </button>
         </div>
 
-        <div ref={listRef} style={s.messageList}>
+        <div ref={listRef} style={s.historyList}>
           {messages.map(renderHistoryItem)}
           {AIIsTyping && (
-            <div style={s.nanaWrap}>
-              <div style={s.nanaRow}>
-                <div style={s.nanaTag} />
+            <div style={s.historyNanaWrap}>
+              <div style={s.historyNanaHeader}>
+                <div style={s.historyNanaAvatar} aria-hidden />
+                <span style={s.historyNanaName}>나나</span>
               </div>
-              <div style={s.nanaBubble}>
-                <div style={s.thinkingBubble}>
-                  <div style={s.dot} />
-                  <div style={{ ...s.dot, animationDelay: '0.15s' }} />
-                  <div style={{ ...s.dot, animationDelay: '0.3s' }} />
-                </div>
+              <div style={s.historyThinking}>
+                <div style={s.dot} />
+                <div style={{ ...s.dot, animationDelay: '0.15s' }} />
+                <div style={{ ...s.dot, animationDelay: '0.3s' }} />
               </div>
             </div>
           )}
@@ -403,14 +439,7 @@ export default function NanaScreen() {
           onSend={sendMessage}
           configured={configured}
           disabled={AIIsTyping}
-          icon={
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b8def" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-              <line x1="12" y1="19" x2="12" y2="23" />
-              <line x1="8" y1="23" x2="16" y2="23" />
-            </svg>
-          }
+          icon={<img src={micButtonIcon} alt="전송" width={32} height={32} />}
         />
       </div>
       <style>{`
