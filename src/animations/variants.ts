@@ -13,7 +13,7 @@ export const dotAnimation: Variants = {
   initial: { y: 1 },
   animate: (i: number) => ({
     y: [-4, -14, -14, -4, -4],
-    opacity: [1, 0.3, 0.3, 1, 1],
+    opacity: [0.3, 1, 1, 0.3, 0.3],
     transition: {
       duration: DOT_BOUNCE_DURATION,
       repeat: Infinity,

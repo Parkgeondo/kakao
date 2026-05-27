@@ -93,7 +93,7 @@ function AnimatedNanaText({ text, onDone }: { text: string; onDone?: () => void 
 
 interface NanaMessage {
   id: string
-  type: 'greeting' | 'nana' | 'user' | 'error'
+  type: 'nana' | 'user' | 'error'
   text: string
   routine?: string[]   // 루틴 항목 리스트 (선택)
   createdAt?: number   // 생성 시각 (epoch ms) — 대화 기록 타임스탬프용
@@ -150,10 +150,10 @@ export default function NanaScreen() {
     kananaRef.current?.setThinking(AIIsTyping)
   }, [AIIsTyping])
 
-  // 메인 화면에 표시할 마지막 나나(또는 그리팅) 메시지
+  // 메인 화면에 표시할 마지막 나나 메시지
   const latestDisplay = [...messages]
     .reverse()
-    .find((m) => m.type === 'nana' || m.type === 'greeting')
+    .find((m) => m.type === 'nana')
 
   useEffect(() => {
     if (isDetailOpen && listRef.current) {
@@ -250,7 +250,7 @@ export default function NanaScreen() {
   // 채팅 기록(자세히 보기 패널)에서 메시지 한 건 렌더
   // 참고 이미지의 카카오톡 스타일 — 나나: 아바타+이름+plain 텍스트, 유저: 라이트 라벤더 말풍선
   const renderHistoryItem = (msg: NanaMessage) => {
-    if (msg.type === 'nana' || msg.type === 'greeting') {
+    if (msg.type === 'nana') {
       return (
         <div key={msg.id} style={s.historyNanaWrap}>
           <div style={s.historyNanaHeader}>
@@ -336,44 +336,38 @@ export default function NanaScreen() {
               layout
               key={latestDisplay.id}
               style={{
-                ...(latestDisplay.type === 'greeting' ? s.greetingWrap : s.nanaWrap),
-                transformOrigin: latestDisplay.type === 'greeting' ? 'left bottom' : 'center bottom',
+                ...s.nanaWrap,
+                transformOrigin: 'center bottom',
               }}
               variants={kananaDialogAnimation}
               initial="initial"
               animate="animate"
               exit="exit"
             >
-              {latestDisplay.type === 'greeting' ? (
-                <div style={s.greetingBubble}>
-                  <span style={s.greetingText}>{latestDisplay.text}</span>
-                  <div style={s.greetingTail} />
-                </div>
-              ) : (
-                <>
-                  {/* nanaTag는 overflow 영역 바깥에 두어 잘리지 않게 함 */}
-                  <div style={s.nanaBubble}>
-                    <div style={s.nanaText}>
-                      <AnimatedNanaText
-                        text={latestDisplay.text}
-                        onDone={() => applyTalking(false)}
-                      />
-                    </div>
-                    {latestDisplay.routine && (
-                      <ol style={s.routineList}>
-                        {latestDisplay.routine.map((item, idx) => (
-                          <li key={idx} style={s.routineItem}>
-                            {idx + 1}. {item}
-                          </li>
-                        ))}
-                      </ol>
+              <>
+                {/* nanaTag는 overflow 영역 바깥에 두어 잘리지 않게 함 */}
+                <div style={s.nanaBubble}>
+                  <div style={s.gradient}/>
+                  <div style={s.nanaText}>
+                    <AnimatedNanaText
+                      text={latestDisplay.text}
+                      onDone={() => applyTalking(false)}
+                    />
+                  </div>
+                  {latestDisplay.routine && (
+                    <ol style={s.routineList}>
+                      {latestDisplay.routine.map((item, idx) => (
+                        <li key={idx} style={s.routineItem}>
+                          {idx + 1}. {item}
+                        </li>
+                      ))}
+                    </ol>
                     )}
                   </div>
-                  <div style={s.nanaTag}>
-                    <p style={s.nanaTagText}>나나</p>
-                  </div>
-                </>
-              )}
+                <div style={s.nanaTag}>
+                  <p style={s.nanaTagText}>나나</p>
+                </div>
+              </>
             </motion.div>
           )}
         </AnimatePresence>

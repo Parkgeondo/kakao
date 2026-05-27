@@ -86,37 +86,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     order: 0,
   },
   // ── 그리팅 말풍선 ────────────────────────────────────────────────────────────
-  greetingWrap: {
-    display: 'flex',
-    justifyContent: 'flex-start',
-    paddingLeft: 8,
-    marginBottom: 12,
-    position: 'relative',
-    zIndex: 1,
-  },
-  greetingBubble: {
-    backgroundColor: '#ffffff',
-    padding: '12px 18px',
-    borderRadius: 22,
-    boxShadow: '0 2px 10px rgba(91, 141, 239, 0.10)',
-    position: 'relative',
-  },
-  greetingText: {
-    color: '#2d3a55',
-    fontSize: 14,
-    fontWeight: 500,
-    letterSpacing: -0.3,
-  },
-  greetingTail: {
-    position: 'absolute',
-    bottom: -6,
-    left: 28,
-    width: 14,
-    height: 14,
-    backgroundColor: '#ffffff',
-    transform: 'rotate(45deg)',
-    borderRadius: 2,
-  },
   // ── 나나 말풍선 ──────────────────────────────────────────────────────────────
   nanaWrap: {
     display: 'flex',
@@ -151,7 +120,7 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
   },
   nanaBubble: {
     backgroundColor: '#ffffff',
-    padding: '28px 16px 14px 16px',
+    padding: '28px 20px 14px 20px',
     borderRadius: 16,
     boxShadow: '0 2px 10px rgba(91, 141, 239, 0.10)',
     display: 'flex',
@@ -414,5 +383,14 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     paddingLeft: 2,
     marginTop: 4,
+  },
+  gradient: {
+    pointerEvents: 'none',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    background: 'linear-gradient(to bottom, rgb(255, 255, 255) 0%, rgba(255, 255, 255, 0) 25%, rgba(255, 255, 255, 0) 75%, rgb(255, 255, 255) 100%)',
   },
 }
