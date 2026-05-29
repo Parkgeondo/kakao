@@ -37,7 +37,7 @@ const EXCLAMATION_DURATION = 0.6
 export const exclamationMarkAnimation: Variants = {
   initial: { y: 0, scaleX: 0.8, scaleY: 0.8 },
   animate: {
-    y: [2, 2, -4, -4, 2],
+    y: [-1, -1, -7, -7, -1],
     scaleX: [0.9, 0.8, 0.7, 0.8, 0.9],
     scaleY: [0.7, 0.8, 0.9, 0.8, 0.7],
     transition: { duration: EXCLAMATION_DURATION, repeat: Infinity, ease: 'easeOut' },

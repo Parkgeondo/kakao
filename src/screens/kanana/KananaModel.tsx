@@ -9,6 +9,7 @@ import {
   type SharedState,
   KANANA_MODEL_URL,
   HEAD_BUBBLE_URL,
+  HEAD_BUBBLE_S_URL,
   WALK_RADIUS_FACTOR,
   WALK_SPEED_FACTOR,
   TURN_SPEED,
@@ -20,6 +21,10 @@ import {
   CAMERA_FOCUS_ZOOM,
   CAMERA_ZOOM_DAMPING,
   HEAD_BUBBLE_HEIGHT,
+  HEAD_BONE_NAME,
+  BODY_ALIGN_EPS,
+  HEAD_TILT_X,
+  HEAD_TILT_SPEED,
 } from './config'
 import exclamationMarkUrl from '../../components/graphic/exclamationMark.svg'
 
@@ -76,9 +81,14 @@ export function KananaModel({
   const camFollow     = useRef(new THREE.Vector2(0, 0))
   const zoomState     = useRef({ t: 0, savedDist: 0, captured: false })
   const prevThinking  = useRef(false)
+  const prevFocus     = useRef(false)
   const headAnchorRef = useRef<THREE.Group>(null)
   const headTopY      = useRef(1)
-
+  // 머리 본(DEF-spine) — focus 시 X축으로 약간 들어올리기 위해 직접 조작
+  const headBoneRef   = useRef<THREE.Object3D | null>(null)
+  const headLocalX    = useRef(0)
+  // 본의 bind pose(원본) 회전값 — 매 프레임 = 으로 세팅할 때 베이스로 사용 (누적 방지)
+  const headBaseRotX  = useRef(0)
   const animRef = useRef<{
     idle:       THREE.AnimationAction | null
     walk:       THREE.AnimationAction | null
@@ -133,6 +143,23 @@ export function KananaModel({
         obj.receiveShadow = true
       }
     })
+
+    // 머리 본(DEF-spine) 캐시 — focus 시 X축 틸트의 베이스로 사용
+    // bind pose 회전값(X/Y/Z)을 캡처해 두고, 매 프레임 baseX + headLocalX 로 세팅
+    // → 애니메이션에 X 트랙이 없어도 누적 안 됨
+    const headBone = scene.getObjectByName(HEAD_BONE_NAME) ?? null
+    headBoneRef.current = headBone
+    if (headBone) {
+      headBaseRotX.current = headBone.rotation.x
+      console.log(
+        `[KananaModel] ${HEAD_BONE_NAME} bind pose rotation:`,
+        `x=${headBone.rotation.x.toFixed(4)} (${(headBone.rotation.x * 180 / Math.PI).toFixed(2)}°)`,
+        `y=${headBone.rotation.y.toFixed(4)} (${(headBone.rotation.y * 180 / Math.PI).toFixed(2)}°)`,
+        `z=${headBone.rotation.z.toFixed(4)} (${(headBone.rotation.z * 180 / Math.PI).toFixed(2)}°)`
+      )
+    } else {
+      console.warn('[KananaModel] head bone not found:', HEAD_BONE_NAME)
+    }
 
     // 센터링 바운딩박스 — 펜·노트(손 소품)는 비대칭이라 제외, 캐릭터 본체만 사용
     // (소품 포함 시 노트가 더 커서 중심이 +X 로 쏠리고 캐릭터가 왼쪽으로 치우침)
@@ -333,6 +360,34 @@ export function KananaModel({
       }
     }
 
+    // 0.5) 포커스 진입/이탈 감지
+    //   진입: walk 즉시 재생 → 몸이 카메라(facing=0) 방향으로 회전
+    //   이탈: idle 복귀
+    //   스케줄링 중(mode='toSchedule')에는 애니메이션·모드를 건드리지 않음 →
+    //   스케줄 시퀀스가 자연스럽게 끝나게 두고, 카메라 줌만 focusActiveRef 로 동작
+    if (focusActiveRef.current !== prevFocus.current) {
+      prevFocus.current = focusActiveRef.current
+      if (b.mode !== 'toSchedule') {
+        if (focusActiveRef.current) {
+          b.mode = 'idle'
+          if (animRef.current.walk) crossfade(animRef.current.walk, true, 0.25)
+        } else {
+          if (animRef.current.idle) crossfade(animRef.current.idle, true, 0.3)
+        }
+      }
+    }
+
+    // 0.6) 포커스 중 몸이 카메라 정면 정렬 완료 → walk → idle 전환
+    //      스케줄링 중에는 current 가 walk 가 아니라 자동으로 건너뜀
+    if (
+      focusActiveRef.current &&
+      b.mode !== 'toSchedule' &&
+      animRef.current.current === animRef.current.walk &&
+      Math.abs(b.facing) < BODY_ALIGN_EPS
+    ) {
+      if (animRef.current.idle) crossfade(animRef.current.idle, true, 0.3)
+    }
+
     // 1) 방향(facing) 갱신
     let desiredFacing = b.facing
     if (b.mode === 'walking') {
@@ -346,6 +401,17 @@ export function KananaModel({
     }
     b.facing   = lerpAngle(b.facing, desiredFacing, Math.min(1, TURN_SPEED * delta))
     g.rotation.y = b.facing
+
+    // 1.5) 머리 X축 틸트 — focus 중에는 HEAD_TILT_X 만큼 들고, 평소엔 0으로 복귀
+    //      단, scheduling(mode='toSchedule') 중에는 틸트 안 함 (애니메이션 보존)
+    //      baseRotX(bind pose) + headLocalX 로 세팅 → 누적 없이 원본 자세 유지
+    {
+      const shouldTilt = focusActiveRef.current && b.mode !== 'toSchedule'
+      const headTargetX = shouldTilt ? HEAD_TILT_X : 0
+      headLocalX.current = headLocalX.current + (headTargetX - headLocalX.current) * Math.min(1, HEAD_TILT_SPEED * delta)
+      const hb = headBoneRef.current
+      if (hb) hb.rotation.x = headBaseRotX.current + headLocalX.current
+    }
 
     // 2) 모드별 이동 로직
     if (b.mode === 'idle') {
@@ -485,42 +551,36 @@ export function KananaModel({
         </Html>
 
         {/* 느낌표 이벤트 말풍선 — 머리 위를 따라다님. 클릭 시 스케줄 시퀀스 시작 */}
-        {/* {showIntroBubble && ( */}
-            <Html
-              style={{ transform: 'translate(-50%, -35%)', cursor: 'pointer' }}
-              zIndexRange={[30, 0]}
-            >
-              <motion.div
-                onClick={onIntroBubbleClick}
-                variants={exclamationMarkAnimation}
-                initial="initial"
-                animate={showIntroBubble ? 'initial' : 'exit'}
-                exit="exit"
-                style={{ position: 'relative', width: 366 / 3, height: 274 / 3 }}
-              >
-                <img
-                  src={HEAD_BUBBLE_URL}
-                  alt=""
-                  draggable={false}
-                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-                />
-                <motion.img
-                  src={exclamationMarkUrl}
-                  alt=""
-                  variants={exclamationMarkAnimation}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  draggable={false}
-                  style={{
-                    position: 'absolute',
-                    top: '14%', 
-                    left: 'calc(50% - 8px)',
-                }}
-              />
-            </motion.div>
-          </Html>
-        {/* )} */}
+        <Html
+          style={{ transform: 'translate(-50%, -35%)', cursor: 'pointer' }}
+          zIndexRange={[30, 0]}
+        >
+          <motion.div
+            onClick={onIntroBubbleClick}
+            variants={exclamationMarkAnimation}
+            initial="initial"
+            animate={showIntroBubble ? 'initial' : 'exit'}
+            exit="exit"
+            style={{ position: 'relative', width: 288 / 3, height: 274 / 3 }}
+          >
+            <img
+              src={HEAD_BUBBLE_S_URL}
+              alt=""
+              draggable={false}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+            />
+            <motion.img
+              src={exclamationMarkUrl}
+              alt=""
+              variants={exclamationMarkAnimation}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              draggable={false}
+              style={{ position: 'absolute', top: '14%', left: 'calc(50% - 8px)' }}
+            />
+          </motion.div>
+        </Html>
       </group>
     </>
   )

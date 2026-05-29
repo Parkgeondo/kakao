@@ -1,208 +1,88 @@
-import React, { useState } from 'react'
+/**
+ * SettingsScreen — "더보기" 화면
+ *
+ * 구성: 헤더(더보기 + 종 아이콘) → 프로필 → 계정 정보 카드 → 설정 카드
+ */
+import React from 'react'
 
-interface ToggleProps {
-  value: boolean
-  onChange: (v: boolean) => void
-}
+// ── 데이터 ────────────────────────────────────────────────────────────────────
 
-function Toggle({ value, onChange }: ToggleProps) {
-  return (
-    <div
-      style={{
-        ...s.toggle,
-        backgroundColor: value ? '#6366f1' : '#2d2d4e',
-      }}
-      onClick={() => onChange(!value)}
-    >
-      <div
-        style={{
-          ...s.toggleThumb,
-          transform: value ? 'translateX(20px)' : 'translateX(2px)',
-        }}
-      />
-    </div>
-  )
-}
-
-interface SettingRowProps {
-  icon: string
+interface SettingItem {
   label: string
-  description?: string
-  right?: React.ReactNode
-  danger?: boolean
-  onClick?: () => void
+  value?: string
 }
 
-function SettingRow({ icon, label, description, right, danger, onClick }: SettingRowProps) {
-  return (
-    <div style={{ ...s.row, cursor: onClick ? 'pointer' : 'default' }} onClick={onClick}>
-      <div
-        style={{
-          ...s.rowIcon,
-          backgroundColor: danger ? 'rgba(239,68,68,0.12)' : 'rgba(99,102,241,0.12)',
-        }}
-      >
-        <span style={{ fontSize: 18 }}>{icon}</span>
-      </div>
-      <div style={s.rowText}>
-        <span style={{ ...s.rowLabel, color: danger ? '#f87171' : '#e2e8f0' }}>
-          {label}
-        </span>
-        {description && (
-          <span style={s.rowDesc}>{description}</span>
-        )}
-      </div>
-      {right && <div style={s.rowRight}>{right}</div>}
-      {onClick && !right && (
-        <span style={s.chevron}>›</span>
-      )}
-    </div>
-  )
-}
+const SETTING_ITEMS: SettingItem[] = [
+  { label: '개인/보안' },
+  { label: '알림' },
+  { label: '친구' },
+  { label: '관심 키워드' },
+  { label: '데이터 연동' },
+  { label: '앱 관리', value: '최신 버전' },
+]
 
-function SectionLabel({ title }: { title: string }) {
-  return <div style={s.sectionLabel}>{title}</div>
-}
+const ACCOUNT_EMAIL = 'wksehs1999@gmail.com'
+const PROFILE_NAME  = '박건도'
+const PROFILE_HANDLE = '@union_love252'
+
+// ── 컴포넌트 ──────────────────────────────────────────────────────────────────
 
 export default function SettingsScreen() {
-  const [notifications, setNotifications] = useState(true)
-  const [soundOn, setSoundOn] = useState(true)
-  const [vibration, setVibration] = useState(false)
-  const [darkMode, setDarkMode] = useState(true)
-  const [showOnline, setShowOnline] = useState(true)
-
   return (
     <div style={s.container}>
+      {/* ── 헤더 ───────────────────────────────────── */}
       <div style={s.header}>
-        <span style={s.headerTitle}>설정</span>
+        <span style={s.headerTitle}>더보기</span>
+        <button style={s.iconBtn} aria-label="알림">
+          <BellIcon />
+        </button>
       </div>
 
+      {/* ── 스크롤 영역 ────────────────────────────── */}
       <div style={s.scroll}>
-        {/* Profile Card */}
-        <div style={s.profileCard}>
-          <div style={s.profileAvatar}>K</div>
-          <div style={s.profileInfo}>
-            <span style={s.profileName}>카나나</span>
-            <span style={s.profileStatus}>wksehs1999@gmail.com</span>
+        {/* 프로필 */}
+        <div style={s.profileRow}>
+          <div style={s.avatar}>
+            <PersonSilhouette />
           </div>
-          <div style={s.editProfileBtn}>수정</div>
+          <div style={s.profileTextWrap}>
+            <div style={s.profileNameRow}>
+              <span style={s.profileName}>{PROFILE_NAME}</span>
+              <span style={s.profileChevron}>
+                <ChevronRight size={18} />
+              </span>
+            </div>
+            <span style={s.profileHandle}>{PROFILE_HANDLE}</span>
+          </div>
         </div>
 
-        {/* Notifications */}
-        <SectionLabel title="알림" />
-        <div style={s.section}>
-          <SettingRow
-            icon="🔔"
-            label="푸시 알림"
-            description="새 메시지 알림 받기"
-            right={<Toggle value={notifications} onChange={setNotifications} />}
-          />
-          <SettingRow
-            icon="🔊"
-            label="알림 소리"
-            right={<Toggle value={soundOn} onChange={setSoundOn} />}
-          />
-          <SettingRow
-            icon="📳"
-            label="진동"
-            right={<Toggle value={vibration} onChange={setVibration} />}
-          />
+        {/* 계정 정보 */}
+        <div style={s.card}>
+          <div style={s.cardTitle}>계정 정보</div>
+          <div style={s.row}>
+            <span style={s.rowLabel}>계정</span>
+            <div style={s.rowRight}>
+              <span style={s.kakaoBadge}>
+                <KakaoTalkIcon />
+              </span>
+              <span style={s.rowValue}>{ACCOUNT_EMAIL}</span>
+              <ChevronRight size={16} />
+            </div>
+          </div>
         </div>
 
-        {/* Appearance */}
-        <SectionLabel title="화면" />
-        <div style={s.section}>
-          <SettingRow
-            icon="🌙"
-            label="다크 모드"
-            right={<Toggle value={darkMode} onChange={setDarkMode} />}
-          />
-          <SettingRow
-            icon="🌐"
-            label="언어"
-            description="한국어"
-            onClick={() => {}}
-          />
-          <SettingRow
-            icon="🎨"
-            label="테마 색상"
-            description="인디고"
-            onClick={() => {}}
-          />
-        </div>
-
-        {/* Privacy */}
-        <SectionLabel title="개인정보" />
-        <div style={s.section}>
-          <SettingRow
-            icon="👁️"
-            label="온라인 상태 표시"
-            right={<Toggle value={showOnline} onChange={setShowOnline} />}
-          />
-          <SettingRow
-            icon="🔒"
-            label="비밀번호 변경"
-            onClick={() => {}}
-          />
-          <SettingRow
-            icon="📱"
-            label="2단계 인증"
-            description="보안 강화"
-            onClick={() => {}}
-          />
-        </div>
-
-        {/* 3D World */}
-        <SectionLabel title="3D 월드" />
-        <div style={s.section}>
-          <SettingRow
-            icon="🎮"
-            label="컨트롤 감도"
-            description="기본"
-            onClick={() => {}}
-          />
-          <SettingRow
-            icon="✨"
-            label="그래픽 품질"
-            description="고품질"
-            onClick={() => {}}
-          />
-          <SettingRow
-            icon="🌫️"
-            label="안티앨리어싱"
-            description="활성화됨"
-            onClick={() => {}}
-          />
-        </div>
-
-        {/* About */}
-        <SectionLabel title="앱 정보" />
-        <div style={s.section}>
-          <SettingRow
-            icon="ℹ️"
-            label="버전"
-            description="1.0.0"
-          />
-          <SettingRow
-            icon="📄"
-            label="이용약관"
-            onClick={() => {}}
-          />
-          <SettingRow
-            icon="🔐"
-            label="개인정보처리방침"
-            onClick={() => {}}
-          />
-        </div>
-
-        {/* Logout */}
-        <div style={s.section}>
-          <SettingRow
-            icon="🚪"
-            label="로그아웃"
-            danger
-            onClick={() => {}}
-          />
+        {/* 설정 */}
+        <div style={s.card}>
+          <div style={s.cardTitle}>설정</div>
+          {SETTING_ITEMS.map((item) => (
+            <div key={item.label} style={s.row}>
+              <span style={s.rowLabel}>{item.label}</span>
+              <div style={s.rowRight}>
+                {item.value && <span style={s.rowValue}>{item.value}</span>}
+                <ChevronRight size={16} />
+              </div>
+            </div>
+          ))}
         </div>
 
         <div style={{ height: 24 }} />
@@ -211,148 +91,185 @@ export default function SettingsScreen() {
   )
 }
 
+// ── 아이콘 ────────────────────────────────────────────────────────────────────
+
+function BellIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2d3a55" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </svg>
+  )
+}
+
+function ChevronRight({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#c8cdd6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  )
+}
+
+function PersonSilhouette() {
+  // 피치 아바타 안의 흰색 사람 실루엣
+  return (
+    <svg width="48" height="48" viewBox="0 0 48 48" fill="#ffffff">
+      <circle cx="24" cy="18" r="7" />
+      <path d="M11 40c0-7.2 5.8-13 13-13s13 5.8 13 13v2H11v-2z" />
+    </svg>
+  )
+}
+
+function KakaoTalkIcon() {
+  // 카톡 노란 배지 안의 검정 말풍선
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="#1a1a1a">
+      <path d="M12 4C6.5 4 2 7.6 2 12c0 2.8 1.8 5.2 4.6 6.6L5.4 22l3.6-2.3c1 .2 2 .3 3 .3 5.5 0 10-3.6 10-8s-4.5-8-10-8z" />
+    </svg>
+  )
+}
+
+// ── 스타일 ────────────────────────────────────────────────────────────────────
+
 const s: Record<string, React.CSSProperties> = {
   container: {
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
-    backgroundColor: '#0f0f1a',
+    backgroundColor: '#ffffff',
     overflow: 'hidden',
   },
+  // 헤더
   header: {
-    padding: '16px 20px 12px',
-    backgroundColor: '#0f0f1a',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '14px 18px 10px',
+    backgroundColor: '#ffffff',
     flexShrink: 0,
   },
   headerTitle: {
-    fontSize: 24,
-    fontWeight: 700,
-    color: '#e2e8f0',
+    color: '#1a1a1a',
+    fontSize: 26,
+    fontWeight: 800,
     letterSpacing: -0.5,
   },
+  iconBtn: {
+    background: 'none',
+    border: 'none',
+    padding: 4,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    WebkitTapHighlightColor: 'transparent',
+  },
+  // 스크롤 영역
   scroll: {
     flex: 1,
     overflowY: 'auto',
     padding: '0 16px',
-  },
-  profileCard: {
     display: 'flex',
-    alignItems: 'center',
-    backgroundColor: '#1a1a2e',
-    borderRadius: 16,
-    padding: '16px 18px',
-    marginBottom: 24,
+    flexDirection: 'column',
     gap: 14,
   },
-  profileAvatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: '#6366f1',
+  // 프로필
+  profileRow: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: '12px 4px 18px',
+    gap: 16,
+  },
+  avatar: {
+    width: 76,
+    height: 76,
+    borderRadius: 18,
+    backgroundColor: '#FFCBA4',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 700,
     flexShrink: 0,
   },
-  profileInfo: {
+  profileTextWrap: {
     flex: 1,
+    minWidth: 0,
     display: 'flex',
     flexDirection: 'column',
-    gap: 3,
+    gap: 4,
+  },
+  profileNameRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
   },
   profileName: {
-    color: '#e2e8f0',
-    fontSize: 17,
+    color: '#1a1a1a',
+    fontSize: 20,
+    fontWeight: 800,
+    letterSpacing: -0.3,
+  },
+  profileChevron: {
+    display: 'flex',
+    alignItems: 'center',
+  },
+  profileHandle: {
+    color: '#9aa5b8',
+    fontSize: 14,
+    fontWeight: 500,
+  },
+  // 카드
+  card: {
+    backgroundColor: '#F3F4F8',
+    borderRadius: 14,
+    padding: '4px 4px',
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  cardTitle: {
+    color: '#1a1a1a',
+    fontSize: 15,
     fontWeight: 700,
-  },
-  profileStatus: {
-    color: '#64748b',
-    fontSize: 12,
-  },
-  editProfileBtn: {
-    color: '#818cf8',
-    fontSize: 13,
-    fontWeight: 600,
-    cursor: 'pointer',
-    padding: '6px 12px',
-    backgroundColor: 'rgba(99,102,241,0.1)',
-    borderRadius: 8,
-    WebkitTapHighlightColor: 'transparent',
-  },
-  sectionLabel: {
-    color: '#475569',
-    fontSize: 12,
-    fontWeight: 600,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    paddingBottom: 8,
-    paddingLeft: 4,
-  },
-  section: {
-    backgroundColor: '#1a1a2e',
-    borderRadius: 16,
-    marginBottom: 24,
-    overflow: 'hidden',
+    letterSpacing: -0.2,
+    padding: '14px 16px 6px',
   },
   row: {
     display: 'flex',
     alignItems: 'center',
-    padding: '13px 16px',
-    gap: 12,
-    borderBottom: '1px solid #1e1e3f',
+    justifyContent: 'space-between',
+    padding: '14px 16px',
+    gap: 8,
+    cursor: 'pointer',
     WebkitTapHighlightColor: 'transparent',
   },
-  rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  rowLabel: {
+    color: '#1a1a1a',
+    fontSize: 15,
+    fontWeight: 500,
+    letterSpacing: -0.2,
+  },
+  rowRight: {
     display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
+  },
+  rowValue: {
+    color: '#6b7280',
+    fontSize: 14,
+    fontWeight: 500,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  // 카톡 뱃지
+  kakaoBadge: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FEE500',
+    display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  rowText: {
-    flex: 1,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 2,
-  },
-  rowLabel: {
-    fontSize: 15,
-    fontWeight: 500,
-  },
-  rowDesc: {
-    color: '#475569',
-    fontSize: 12,
-  },
-  rowRight: {
-    flexShrink: 0,
-  },
-  chevron: {
-    color: '#475569',
-    fontSize: 20,
-    lineHeight: 1,
-  },
-  toggle: {
-    width: 46,
-    height: 26,
-    borderRadius: 13,
-    position: 'relative',
-    cursor: 'pointer',
-    transition: 'background-color 0.25s',
-    flexShrink: 0,
-  },
-  toggleThumb: {
-    position: 'absolute',
-    top: 2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#fff',
-    transition: 'transform 0.25s',
-    boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
   },
 }

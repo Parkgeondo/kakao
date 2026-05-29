@@ -14,6 +14,7 @@ import toChatLogIcon from '../components/buttons/toChatLog.svg'
 import drawingIcon from '../components/icons/header/drawing.svg'
 import alarmIcon from '../components/icons/header/alarm.svg'
 import menuIcon from '../components/icons/header/menu.svg'
+import profileImage from '../components/graphic/profile.png'
 import { kananaDialogAnimation } from '../animations/variants'
 
 // ── 글자 순환 하이라이트 컴포넌트 ──────────────────────────────────────────────
@@ -254,7 +255,7 @@ export default function NanaScreen() {
       return (
         <div key={msg.id} style={s.historyNanaWrap}>
           <div style={s.historyNanaHeader}>
-            <div style={s.historyNanaAvatar} aria-hidden />
+            <img src={profileImage} alt="" style={s.historyNanaAvatar} aria-hidden />
             <span style={s.historyNanaName}>나나</span>
           </div>
           <div style={s.historyNanaText}>{msg.text}</div>
@@ -413,7 +414,7 @@ export default function NanaScreen() {
           {AIIsTyping && (
             <div style={s.historyNanaWrap}>
               <div style={s.historyNanaHeader}>
-                <div style={s.historyNanaAvatar} aria-hidden />
+                <img src={profileImage} alt="" style={s.historyNanaAvatar} aria-hidden />
                 <span style={s.historyNanaName}>나나</span>
               </div>
               <div style={s.historyThinking}>

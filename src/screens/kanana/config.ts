@@ -29,6 +29,7 @@ export type SharedState = {
 export const KANANA_MODEL_URL = `${import.meta.env.BASE_URL}kanana_character.glb`
 export const FLOOR_TEXTURE_URL = new URL('../../texture/texture.png', import.meta.url).href
 export const HEAD_BUBBLE_URL = new URL('../../components/backgroundImage/bubble.png', import.meta.url).href
+export const HEAD_BUBBLE_S_URL = new URL('../../components/backgroundImage/bubble_S.png', import.meta.url).href
 
 // ── 캐릭터 보행 ───────────────────────────────────────────────────────────────
 // 모델 크기(maxDim) 대비 비율. 캐릭터가 화면 밖으로 나가면 RADIUS를 줄이세요.
@@ -54,12 +55,23 @@ export const CAMERA_FOCUS_ZOOM     = 0.6
 // 줌인/줌아웃 애니메이션 감쇠 (0~1). 작을수록 빠르게 도달.
 export const CAMERA_ZOOM_DAMPING   = 0.02
 
+// ── 포커스 시 머리/몸 회전 ──────────────────────────────────────────────────
+// 머리 본 이름 (이 모델은 DEF-spine 이 목 본)
+export const HEAD_BONE_NAME = 'DEF-spine'
+// 몸이 카메라 정면으로 "정렬됨" 임계값 (rad, 약 1.7도)
+export const BODY_ALIGN_EPS = 0.03
+// 포커스 시 머리를 위로 살짝 들기 (X축 회전, 약 20도)
+// 방향이 반대(아래로 숙임)면 부호만 뒤집으면 됨
+export const HEAD_TILT_X = -Math.PI / 15
+// 머리 X 틸트 보간 속도 (클수록 빠르게)
+export const HEAD_TILT_SPEED = 4
+
 // ── 머리 위 말풍선 ────────────────────────────────────────────────────────────
 
 // 머리 끝에서 떨어진 높이 (maxDim 대비)
 export const HEAD_BUBBLE_HEIGHT = 0.18
 
-// ── 바닥 텍스처 ───────────────────────────────────────────────────────────────
+// ── 바닥 텍스처 ───────────────
 // 텍스처 이미지를 월드에 고정해서 깔고, 캐릭터 주변 원형 영역만 부드럽게 노출한다.
 
 export const FLOOR_SIZE_FACTOR   = 12    // 바닥 평면 크기 (maxDim 대비)
@@ -67,7 +79,6 @@ export const FLOOR_TILE          = 6     // 텍스처 반복(타일) 횟수
 export const FLOOR_REVEAL_RADIUS = 0.8   // 캐릭터 주변 또렷하게 보이는 반경 (maxDim 대비)
 export const FLOOR_FADE_WIDTH    = 0.7   // 가장자리 페이드아웃 구간 너비 (maxDim 대비)
 export const FLOOR_Y             = -0.02 // 바닥 높이 (그림자 평면 살짝 아래)
-// 텍스처 룩 보정 (톤매핑은 건드리지 않고 셰이더 단계에서만 보정)
 export const FLOOR_BRIGHTNESS    = 200.2 // 밝기 배수 (클수록 밝게)
 export const FLOOR_TINT          = '#00a2ff'
 export const FLOOR_TINT_AMOUNT   = 1     // 색조를 섞는 정도 (0=원본, 1=완전히 파랑)

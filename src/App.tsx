@@ -9,12 +9,16 @@ import homeIcon from './components/icons/home.svg'
 import roomsIcon from './components/icons/rooms.svg'
 import ilandIcon from './components/icons/iland.svg'
 import settingIcon from './components/icons/setting.svg'
+import homeIcon_selected from './components/icons/home_selected.svg'
+import roomsIcon_selected from './components/icons/rooms_selected.svg'
+import ilandIcon_selected from './components/icons/iland_selected.svg'
+import settingIcon_selected from './components/icons/setting_selected.svg'
 
-const NAV_TABS: { id: Screen; label: string; icon: string }[] = [
-  { id: 'nana', label: '나나', icon: homeIcon },
-  { id: 'rooms', label: '채팅', icon: roomsIcon },
-  { id: 'scene', label: '3D 월드', icon: ilandIcon },
-  { id: 'settings', label: '설정', icon: settingIcon },
+const NAV_TABS: { id: Screen; label: string; icon: string; iconSelected: string }[] = [
+  { id: 'nana', label: '나나', icon: homeIcon, iconSelected: homeIcon_selected },
+  { id: 'rooms', label: '채팅', icon: roomsIcon, iconSelected: roomsIcon_selected },
+  // { id: 'scene', label: '3D 월드', icon: ilandIcon, iconSelected: ilandIcon_selected },
+  { id: 'settings', label: '설정', icon: settingIcon, iconSelected: settingIcon_selected },
 ]
 
 export default function App() {
@@ -58,10 +62,10 @@ export default function App() {
             return (
               <div
                 key={tab.id}
-                style={{ ...s.navTab, opacity: isActive ? 1 : 0.45 }}
+                style={{ ...s.navTab }}
                 onClick={() => setActiveTab(tab.id)}
               >
-                <img src={tab.icon} alt={tab.label} style={s.navIcon} />
+                <img src={isActive ? tab.iconSelected : tab.icon} alt={tab.label} style={s.navIcon} />
               </div>
             )
           })}
@@ -95,6 +99,7 @@ const s: Record<string, React.CSSProperties> = {
     backgroundColor: '#FFFFFF',
     paddingBottom: 'env(safe-area-inset-bottom, 8px)',
     flexShrink: 0,
+    padding: '0px 20px',
   },
   navTab: {
     flex: 1,

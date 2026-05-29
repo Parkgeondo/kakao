@@ -1,154 +1,161 @@
+/**
+ * ChatRoomListScreen — 대화 + 친구 두 탭으로 구성된 메인 리스트 화면
+ *
+ * 대화 탭: 상단 배너 + "참여 중" 섹션 + 채팅방 목록
+ * 친구 탭: 서로 친구 / 추천 서브탭 + 친구 카드들
+ */
 import React, { useState } from 'react'
 import { ChatRoom } from '../types'
+import SearchIcon from '../components/icons/header/search.svg'
+import PluseIcon from '../components/icons/header/plus.svg'
+import AlarmIcon from '../components/icons/header/alarm.svg'
+import PlusPersonIcon from '../components/icons/header/plus_person.svg'
+import SearchPeopleIcon from '../components/icons/header/search_person.svg'
+import ChatListProfileIcon from '../components/graphic/chatList_Profile.png'
+import ChatListBannerImage from '../components/graphic/ad_2.png'
+
+// ── Mock 데이터 ────────────────────────────────────────────────────────────────
 
 const MOCK_ROOMS: ChatRoom[] = [
   {
     id: '1',
-    name: '알파팀',
-    avatar: 'A',
-    lastMessage: '오늘 스프린트 회의는 3시에 시작해요!',
-    timestamp: '오후 3:42',
-    unread: 5,
-    online: true,
-  },
-  {
-    id: '2',
-    name: '김민준',
-    avatar: '민',
-    lastMessage: '네, 알겠습니다. 감사해요!',
-    timestamp: '오후 2:15',
-    unread: 0,
-    online: true,
-  },
-  {
-    id: '3',
-    name: '디자인팀',
-    avatar: 'D',
-    lastMessage: '새 컴포넌트 디자인 올렸어요, 확인해주세요',
-    timestamp: '오후 1:33',
-    unread: 2,
-    online: false,
-  },
-  {
-    id: '4',
-    name: '이서연',
-    avatar: '서',
-    lastMessage: '자료 공유해드릴게요~',
-    timestamp: '오전 11:20',
-    unread: 1,
-    online: false,
-  },
-  {
-    id: '5',
-    name: '3D 개발 채널',
-    avatar: '3D',
-    lastMessage: 'Three.js r169 업데이트 내용 공유해요!',
-    timestamp: '어제',
-    unread: 0,
-    online: false,
-  },
-  {
-    id: '6',
-    name: '박지호',
-    avatar: '지',
-    lastMessage: '언제 시간 되세요? 미팅 잡아요',
-    timestamp: '어제',
-    unread: 3,
-    online: true,
-  },
-  {
-    id: '7',
-    name: '프론트엔드 스터디',
-    avatar: 'FE',
-    lastMessage: 'React Three Fiber 정말 편하네요 ㅎㅎ',
+    name: '일상/여행 1',
+    avatar: '🌊',
+    lastMessage: '제주 동문시장에 대해 자세히 알려드리겠습니다. 제주 동문시장 역사 및 …',
     timestamp: '2일 전',
     unread: 0,
     online: false,
   },
 ]
 
-const AVATAR_COLORS = [
-  '#6366f1', '#a855f7', '#ec4899', '#22d3ee', '#f59e0b',
-  '#10b981', '#3b82f6', '#ef4444',
+interface Friend {
+  id: string
+  name: string
+  nickname: string
+  emoji: string
+}
+
+const MOCK_FRIENDS: Friend[] = [
+  { id: 'f1', name: 'Jutta', nickname: '엠마', emoji: '🐰' },
 ]
 
-function getAvatarColor(id: string) {
-  const idx = parseInt(id, 10) % AVATAR_COLORS.length
-  return AVATAR_COLORS[idx]
-}
+// ── Props ──────────────────────────────────────────────────────────────────────
 
 interface Props {
   onSelectRoom: (room: ChatRoom) => void
 }
 
-export default function ChatRoomListScreen({ onSelectRoom }: Props) {
-  const [search, setSearch] = useState('')
+type TopTab = 'chat' | 'friends'
+type FriendTab = 'mutual' | 'recommend'
 
-  const filtered = MOCK_ROOMS.filter(
-    (r) =>
-      r.name.includes(search) || r.lastMessage.includes(search)
-  )
+// ── 컴포넌트 ──────────────────────────────────────────────────────────────────
+
+export default function ChatRoomListScreen({ onSelectRoom }: Props) {
+  const [topTab, setTopTab] = useState<TopTab>('chat')
+  const [friendTab, setFriendTab] = useState<FriendTab>('recommend')
 
   return (
     <div style={s.container}>
+      {/* ── 상단 헤더 ─────────────────────────────── */}
       <div style={s.header}>
-        <span style={s.headerTitle}>메시지</span>
-        <button style={s.iconBtn}>✏️</button>
-      </div>
+        <div style={s.tabsLeft}>
+          <button
+            style={topTab === 'chat' ? s.tabActive : s.tabInactive}
+            onClick={() => setTopTab('chat')}
+          >
+            대화
+          </button>
+          <button
+            style={topTab === 'friends' ? s.tabActive : s.tabInactive}
+            onClick={() => setTopTab('friends')}
+          >
+            친구
+          </button>
+        </div>
 
-      <div style={s.searchWrap}>
-        <div style={s.searchBox}>
-          <span style={s.searchIcon}>🔍</span>
-          <input
-            style={s.searchInput}
-            placeholder="검색..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              style={s.clearBtn}
-              onClick={() => setSearch('')}
-            >
-              ✕
-            </button>
+        {/* 아이콘 */}
+        <div style={s.headerIcons}>
+          {topTab === 'chat' ? (
+            <>
+              <button style={s.iconBtn} aria-label="검색">
+                <img src={SearchIcon} alt="search" style={s.icon} />
+              </button>
+              <button style={s.iconBtn} aria-label="새 대화">
+                <img src={PluseIcon} alt="plus" style={s.icon} />
+              </button>
+              <button style={s.iconBtn} aria-label="알림">
+                <img src={AlarmIcon} alt="alarm" style={s.icon} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button style={s.iconBtn} aria-label="친구 찾기">
+                <img src={SearchPeopleIcon} alt="search people" style={s.icon} />
+              </button>
+              <button style={s.iconBtn} aria-label="친구 추가">
+                <img src={PlusPersonIcon} alt="plus person" style={s.icon} />
+              </button>
+              <button style={s.iconBtn} aria-label="알림">
+                <img src={AlarmIcon} alt="alarm" style={s.icon} />
+              </button>
+            </>
           )}
         </div>
       </div>
 
+      {/* ── 본문 ─────────────────────────────────── */}
+      {topTab === 'chat' ? (
+        <ChatTab rooms={MOCK_ROOMS} onSelectRoom={onSelectRoom} />
+      ) : (
+        <FriendsTab
+          activeTab={friendTab}
+          onChangeTab={setFriendTab}
+          friends={MOCK_FRIENDS}
+        />
+      )}
+    </div>
+  )
+}
+
+// ── 대화 탭 ────────────────────────────────────────────────────────────────────
+
+function ChatTab({
+  rooms,
+  onSelectRoom,
+}: {
+  rooms: ChatRoom[]
+  onSelectRoom: (room: ChatRoom) => void
+}) {
+  return (
+    <div style={s.content}>
+      {/* 상단 배너 카드 */}
+      <div style={s.banner}>
+       <img src={ChatListBannerImage} style={{ width: '100%', height: '100%' }} alt="banner" />
+      </div>
+
+      {/* 참여 중 섹션 */}
+      <div style={s.sectionHeader}>
+        참여 중 <span style={s.sectionCount}>{rooms.length}</span>
+      </div>
+
+      {/* 채팅방 목록 */}
       <div style={s.list}>
-        {filtered.length === 0 && (
-          <div style={s.empty}>검색 결과가 없습니다</div>
-        )}
-        {filtered.map((room) => (
+        {rooms.map((room) => (
           <div
             key={room.id}
             style={s.roomItem}
             onClick={() => onSelectRoom(room)}
           >
-            <div style={s.avatarWrap}>
-              <div
-                style={{
-                  ...s.avatar,
-                  backgroundColor: getAvatarColor(room.id),
-                }}
-              >
-                {room.avatar}
-              </div>
-              {room.online && <div style={s.onlineDot} />}
+            <div style={s.roomAvatar}>
+              <img src={ChatListProfileIcon} style={{ width: 52, height: 52 }} alt="room avatar" />
+              {/* <img src={room.avatar} alt="room avatar" /> */}
             </div>
-
             <div style={s.roomInfo}>
-              <div style={s.roomRow}>
+              <div style={s.roomTopRow}>
                 <span style={s.roomName}>{room.name}</span>
                 <span style={s.roomTime}>{room.timestamp}</span>
               </div>
-              <div style={s.roomRow}>
-                <span style={s.lastMsg}>{room.lastMessage}</span>
-                {room.unread > 0 && (
-                  <div style={s.badge}>{room.unread}</div>
-                )}
-              </div>
+              <div style={s.lastMsg}>{room.lastMessage}</div>
             </div>
           </div>
         ))}
@@ -157,152 +164,187 @@ export default function ChatRoomListScreen({ onSelectRoom }: Props) {
   )
 }
 
+// ── 친구 탭 ────────────────────────────────────────────────────────────────────
+
+function FriendsTab({
+  activeTab,
+  onChangeTab,
+  friends,
+}: {
+  activeTab: FriendTab
+  onChangeTab: (t: FriendTab) => void
+  friends: Friend[]
+}) {
+  const mutualCount = friends.length
+  return (
+    <div style={s.content}>
+      {/* 서브 탭 */}
+      <div style={s.subTabs}>
+        <button
+          style={activeTab === 'mutual' ? s.subTabActive : s.subTabInactive}
+          onClick={() => onChangeTab('mutual')}
+        >
+          서로 친구 <span style={s.subTabCount}>{mutualCount}</span>
+        </button>
+        <button
+          style={activeTab === 'recommend' ? s.subTabActive : s.subTabInactive}
+          onClick={() => onChangeTab('recommend')}
+        >
+          추천
+        </button>
+      </div>
+      <div style={s.subTabDivider}>
+        <div
+          style={{
+            ...s.subTabUnderline,
+            left: activeTab === 'mutual' ? '0%' : '50%',
+          }}
+        />
+      </div>
+
+      {/* 콘텐츠 */}
+      <div style={s.friendList}>
+        {activeTab === 'mutual' ? (
+          <>
+            {friends.map((f) => (
+              <div key={f.id} style={s.friendRow}>
+                <div style={s.friendAvatar}>{f.emoji}</div>
+                <div style={s.friendName}>
+                  <strong>{f.name}</strong>
+                  <span style={s.friendNickSep}> · </span>
+                  <span style={s.friendNick}>{f.nickname}</span>
+                </div>
+              </div>
+            ))}
+            <ActionCard
+              title="친구 초대하기"
+              subtitle="함께할 친구를 더 찾아보세요."
+              buttonLabel="초대하기"
+            />
+          </>
+        ) : (
+          <>
+            <ActionCard
+              title="카톡 친구 목록 보기"
+              subtitle="함께할 친구를 더 찾아보세요."
+              buttonLabel="목록 보기"
+              icon="💬"
+              iconBg="#FEE500"
+            />
+            <ActionCard
+              title="친구 초대하기"
+              subtitle="함께할 친구를 더 찾아보세요."
+              buttonLabel="초대하기"
+            />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── 공통 액션 카드 ─────────────────────────────────────────────────────────────
+
+function ActionCard({
+  title,
+  subtitle,
+  buttonLabel,
+  icon,
+  iconBg,
+}: {
+  title: string
+  subtitle: string
+  buttonLabel: string
+  icon?: string
+  iconBg?: string
+}) {
+  return (
+    <div style={s.actionCard}>
+      <div style={s.actionTextWrap}>
+        <div style={s.actionTitleRow}>
+          {icon && (
+            <span style={{ ...s.actionIcon, backgroundColor: iconBg ?? '#E5E7EB' }}>
+              {icon}
+            </span>
+          )}
+          <span style={s.actionTitle}>{title}</span>
+        </div>
+        <div style={s.actionSubtitle}>{subtitle}</div>
+      </div>
+      <button style={s.actionButton}>{buttonLabel}</button>
+    </div>
+  )
+}
+
+// ── 아이콘 SVG ─────────────────────────────────────────────────────────────────
+
+const ICON_STROKE = '#2d3a55'
+
+function NewChatIcon() {
+  return (
+    <></>
+  )
+}
+function BellIcon() {
+  return (
+    <></>
+  )
+}
+function PeopleSearchIcon() {
+  return (
+    <></>
+  )
+}
+function PersonAddIcon() {
+  return (
+    <></>
+  )
+}
+
+// ── 스타일 ────────────────────────────────────────────────────────────────────
+
 const s: Record<string, React.CSSProperties> = {
-  container: {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100%',
-    backgroundColor: '#0f0f1a',
-    overflow: 'hidden',
-  },
-  header: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: '16px 20px 12px',
-    backgroundColor: '#0f0f1a',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 700,
-    color: '#e2e8f0',
-    letterSpacing: -0.5,
-  },
-  iconBtn: {
-    background: 'none',
-    border: 'none',
-    fontSize: 20,
-    cursor: 'pointer',
-    padding: 6,
-    WebkitTapHighlightColor: 'transparent',
-  },
-  searchWrap: {
-    padding: '0 16px 12px',
-  },
-  searchBox: {
-    display: 'flex',
-    alignItems: 'center',
-    backgroundColor: '#1e1e38',
-    borderRadius: 12,
-    padding: '8px 14px',
-    gap: 8,
-  },
-  searchIcon: { fontSize: 14, opacity: 0.6 },
-  searchInput: {
-    flex: 1,
-    background: 'none',
-    border: 'none',
-    outline: 'none',
-    color: '#e2e8f0',
-    fontSize: 15,
-    fontFamily: 'inherit',
-  },
-  clearBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#64748b',
-    fontSize: 13,
-    cursor: 'pointer',
-    padding: 2,
-  },
-  list: {
-    flex: 1,
-    overflowY: 'auto',
-  },
-  empty: {
-    textAlign: 'center',
-    color: '#475569',
-    padding: 40,
-    fontSize: 14,
-  },
-  roomItem: {
-    display: 'flex',
-    alignItems: 'center',
-    padding: '12px 20px',
-    gap: 14,
-    cursor: 'pointer',
-    WebkitTapHighlightColor: 'transparent',
-    transition: 'background 0.15s',
-    borderBottom: '1px solid #1a1a2e',
-  },
-  avatarWrap: {
-    position: 'relative',
-    flexShrink: 0,
-  },
-  avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: 700,
-  },
-  onlineDot: {
-    position: 'absolute',
-    bottom: 1,
-    right: 1,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#22c55e',
-    border: '2px solid #0f0f1a',
-  },
-  roomInfo: {
-    flex: 1,
-    minWidth: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 4,
-  },
-  roomRow: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  roomName: {
-    color: '#e2e8f0',
-    fontSize: 15,
-    fontWeight: 600,
-  },
-  roomTime: {
-    color: '#475569',
-    fontSize: 12,
-    flexShrink: 0,
-  },
-  lastMsg: {
-    color: '#64748b',
-    fontSize: 13,
-    flex: 1,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  badge: {
-    backgroundColor: '#6366f1',
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: 700,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '0 5px',
-    flexShrink: 0,
-  },
+  container: { display: 'flex', flexDirection: 'column', height: '100%', backgroundColor: '#ffffff', overflow: 'hidden' },
+  header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px 10px', backgroundColor: '#ffffff', flexShrink: 0 },
+  tabsLeft: { display: 'flex', gap: 14, alignItems: 'baseline' },
+  tabActive: { background: 'none', border: 'none', padding: 0, color: '#1a1a1a', fontSize: 24, fontWeight: 800, letterSpacing: -0.5, cursor: 'pointer', fontFamily: 'inherit' },
+  tabInactive: { background: 'none', border: 'none', padding: 0, color: '#c8cdd6', fontSize: 24, fontWeight: 800, letterSpacing: -0.5, cursor: 'pointer', fontFamily: 'inherit' },
+  headerIcons: { display: 'flex', alignItems: 'center', gap: 4 },
+  iconBtn: { background: 'none', border: 'none', padding: 4, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', WebkitTapHighlightColor: 'transparent' },
+  content: { flex: 1, overflowY: 'auto', padding: '8px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 },
+  banner: { position: 'relative', display: 'flex', alignItems: 'center', backgroundColor: '#EEF0FF', borderRadius: 16, gap: 12, overflow: 'hidden' },
+  bannerTextWrap: { flex: 1, display: 'flex', flexDirection: 'column', gap: 4 },
+  bannerTitle: { color: '#1a1a1a', fontSize: 16, fontWeight: 700, letterSpacing: -0.3 },
+  bannerSubtitle: { color: '#6b7280', fontSize: 13, fontWeight: 500 },
+  bannerEmoji: { fontSize: 36, flexShrink: 0 },
+  bannerPager: { position: 'absolute', bottom: 8, right: 12, fontSize: 11, color: '#9aa5b8', fontWeight: 500 },
+  sectionHeader: { color: '#1a1a1a', fontSize: 16, fontWeight: 700, padding: '8px 4px 0px' },
+  sectionCount: { color: '#9aa5b8', fontWeight: 600, marginLeft: 4 },
+  list: { display: 'flex', flexDirection: 'column' },
+  roomItem: { display: 'flex', alignItems: 'center', padding: '12px 4px', gap: 14, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' },
+  roomAvatar: { width: 52, height: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0},
+  roomInfo: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 },
+  roomTopRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  roomName: { color: '#1a1a1a', fontSize: 15, fontWeight: 700, letterSpacing: -0.2 },
+  roomTime: { color: '#9aa5b8', fontSize: 12, flexShrink: 0, fontWeight: 500 },
+  lastMsg: { color: '#6b7280', fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.4 },
+  subTabs: { display: 'flex', position: 'relative' },
+  subTabActive: { flex: 1, background: 'none', border: 'none', padding: '12px 0', color: '#1a1a1a', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' },
+  subTabInactive: { flex: 1, background: 'none', border: 'none', padding: '12px 0', color: '#9aa5b8', fontSize: 15, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' },
+  subTabCount: { color: '#1a1a1a', fontWeight: 700, marginLeft: 2 },
+  subTabDivider: { position: 'relative', height: 2, backgroundColor: '#e8eaf0', marginTop: -1 },
+  subTabUnderline: { position: 'absolute', top: 0, width: '50%', height: 2, backgroundColor: '#1a1a1a', transition: 'left 0.22s cubic-bezier(0.22, 1, 0.36, 1)' },
+  friendList: { display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 4 },
+  friendRow: { display: 'flex', alignItems: 'center', gap: 12, padding: '8px 4px' },
+  friendAvatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFE4F1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 },
+  friendName: { color: '#1a1a1a', fontSize: 15, fontWeight: 500 },
+  friendNickSep: { color: '#c8cdd6', margin: '0 2px' },
+  friendNick: { color: '#1a1a1a', fontWeight: 500 },
+  actionCard: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F3F4F8', borderRadius: 14, padding: '16px 18px', gap: 12 },
+  actionTextWrap: { flex: 1, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
+  actionTitleRow: { display: 'flex', alignItems: 'center', gap: 8 },
+  actionIcon: { width: 22, height: 22, borderRadius: 11, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 },
+  actionTitle: { color: '#1a1a1a', fontSize: 15, fontWeight: 700, letterSpacing: -0.2 },
+  actionSubtitle: { color: '#6b7280', fontSize: 13, fontWeight: 500 },
+  actionButton: { background: '#1a1a1a', color: '#ffffff', border: 'none', borderRadius: 22, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, WebkitTapHighlightColor: 'transparent' },
 }
