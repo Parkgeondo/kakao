@@ -4,6 +4,7 @@
  * 구성: 헤더(더보기 + 종 아이콘) → 프로필 → 계정 정보 카드 → 설정 카드
  */
 import React from 'react'
+import alarmIcon from '../components/icons/header/alarm.svg'
 
 // ── 데이터 ────────────────────────────────────────────────────────────────────
 
@@ -21,8 +22,8 @@ const SETTING_ITEMS: SettingItem[] = [
   { label: '앱 관리', value: '최신 버전' },
 ]
 
-const ACCOUNT_EMAIL = 'wksehs1999@gmail.com'
-const PROFILE_NAME  = '박건도'
+const ACCOUNT_EMAIL = 'user1120@gmail.com'
+const PROFILE_NAME  = '사용자'
 const PROFILE_HANDLE = '@union_love252'
 
 // ── 컴포넌트 ──────────────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ export default function SettingsScreen() {
       <div style={s.header}>
         <span style={s.headerTitle}>더보기</span>
         <button style={s.iconBtn} aria-label="알림">
-          <BellIcon />
+          <img src={alarmIcon} alt="alarm" style={s.icon} />
         </button>
       </div>
 
@@ -150,7 +151,7 @@ const s: Record<string, React.CSSProperties> = {
   },
   headerTitle: {
     color: '#1a1a1a',
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: 800,
     letterSpacing: -0.5,
   },
@@ -219,9 +220,9 @@ const s: Record<string, React.CSSProperties> = {
   },
   // 카드
   card: {
-    backgroundColor: '#F3F4F8',
+    backgroundColor: '#F4F5FA',
     borderRadius: 14,
-    padding: '4px 4px',
+    padding: '16px 4px',
     display: 'flex',
     flexDirection: 'column',
   },

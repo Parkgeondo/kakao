@@ -8,14 +8,15 @@ import { nanaStyles as s } from './NanaScreen.styles'
 import KananaViewer, { KananaViewerHandle } from './KananaViewer'
 import { AnimatePresence, motion } from 'framer-motion'
 import InputBar from '../components/InputBar'
+import ChatDetailPanel, { PanelMessage } from '../components/ChatDetailPanel'
 import micButtonIcon from '../components/buttons/mic_Button.svg'
-import backButtonIcon from '../components/buttons/backButton.svg'
 import toChatLogIcon from '../components/buttons/toChatLog.svg'
 import drawingIcon from '../components/icons/header/drawing.svg'
 import alarmIcon from '../components/icons/header/alarm.svg'
 import menuIcon from '../components/icons/header/menu.svg'
 import profileImage from '../components/graphic/profile.png'
 import { kananaDialogAnimation } from '../animations/variants'
+import nameTagIcon from '../components/backgroundImage/name.svg'
 
 // ── 글자 순환 하이라이트 컴포넌트 ──────────────────────────────────────────────
 // 텍스트를 글자 단위로 쪼개고, 일정 간격으로 한 글자씩 순서대로 하이라이트함
@@ -248,49 +249,14 @@ export default function NanaScreen() {
     }
   }
 
-  // 채팅 기록(자세히 보기 패널)에서 메시지 한 건 렌더
-  // 참고 이미지의 카카오톡 스타일 — 나나: 아바타+이름+plain 텍스트, 유저: 라이트 라벤더 말풍선
-  const renderHistoryItem = (msg: NanaMessage) => {
-    if (msg.type === 'nana') {
-      return (
-        <div key={msg.id} style={s.historyNanaWrap}>
-          <div style={s.historyNanaHeader}>
-            <img src={profileImage} alt="" style={s.historyNanaAvatar} aria-hidden />
-            <span style={s.historyNanaName}>나나</span>
-          </div>
-          <div style={s.historyNanaText}>{msg.text}</div>
-          {msg.routine && msg.routine.length > 0 && (
-            <div style={s.historyActionList}>
-              {msg.routine.map((item, idx) => (
-                <button key={idx} type="button" style={s.historyActionBtn}>
-                  {item}
-                </button>
-              ))}
-            </div>
-          )}
-          {msg.createdAt && (
-            <span style={s.historyTimestamp}>{formatTimestamp(msg.createdAt)}</span>
-          )}
-        </div>
-      )
-    }
-    if (msg.type === 'error') {
-      return (
-        <div key={msg.id} style={s.errorWrap}>
-          <div style={s.errorBubble}>{msg.text}</div>
-        </div>
-      )
-    }
-    // user
-    return (
-      <div key={msg.id} style={s.historyUserWrap}>
-        <div style={s.historyUserBubble}>{msg.text}</div>
-        {msg.createdAt && (
-          <span style={s.historyTimestamp}>{formatTimestamp(msg.createdAt)}</span>
-        )}
-      </div>
-    )
-  }
+  // NanaMessage → PanelMessage 변환 (type 'nana' → 'bot')
+  const panelMessages: PanelMessage[] = messages.map((m) => ({
+    id: m.id,
+    type: m.type === 'nana' ? 'bot' : m.type,
+    text: m.text,
+    routine: m.routine,
+    createdAt: m.createdAt,
+  }))
 
   return (
     <div style={s.container}>
@@ -367,6 +333,7 @@ export default function NanaScreen() {
                   </div>
                 <div style={s.nanaTag}>
                   <p style={s.nanaTagText}>나나</p>
+                  <img src={nameTagIcon} alt="nameTag" style={{ position: 'absolute', top: 0, left: 0, zIndex: -100 }} />
                 </div>
               </>
             </motion.div>
@@ -388,55 +355,22 @@ export default function NanaScreen() {
         icon={<img src={micButtonIcon} alt="전송" width={32} height={32} />}
       />
 
-      {/* 자세히 보기 슬라이드 패널 (오른쪽에서 등장) */}
-      <div
-        style={{
-          ...s.detailPanel,
-          transform: isDetailOpen ? 'translateX(0)' : 'translateX(100%)',
-        }}
-      >
-        <div style={s.historyHeader}>
-          <button
-            style={s.historyHeaderBtn}
-            onClick={() => setIsDetailOpen(false)}
-            aria-label="뒤로"
-          >
-            <img src={backButtonIcon} alt="" width={12} height={22} />
-          </button>
-          <span style={s.historyHeaderTitle}>나나</span>
-          <button style={s.historyHeaderBtn} aria-label="메뉴">
-            <img src={menuIcon} alt="" width={30} height={30} />
-          </button>
-        </div>
-
-        <div ref={listRef} style={s.historyList}>
-          {messages.map(renderHistoryItem)}
-          {AIIsTyping && (
-            <div style={s.historyNanaWrap}>
-              <div style={s.historyNanaHeader}>
-                <img src={profileImage} alt="" style={s.historyNanaAvatar} aria-hidden />
-                <span style={s.historyNanaName}>나나</span>
-              </div>
-              <div style={s.historyThinking}>
-                <div style={s.dot} />
-                <div style={{ ...s.dot, animationDelay: '0.15s' }} />
-                <div style={{ ...s.dot, animationDelay: '0.3s' }} />
-              </div>
-            </div>
-          )}
-        </div>
-        <InputBar
-          value={input}
-          onChange={setInput}
-          onFocus={handleInputFocus}
-          onBlur={exitZoom}
-          onKeyDown={handleKeyDown}
-          onSend={sendMessage}
-          configured={configured}
-          disabled={AIIsTyping}
-          icon={<img src={micButtonIcon} alt="전송" width={32} height={32} />}
-        />
-      </div>
+      {/* 자세히 보기 슬라이드 패널 — 공용 컴포넌트, BottomNav 위에 z-index 100 으로 덮음 */}
+      <ChatDetailPanel
+        isOpen={isDetailOpen}
+        title="나나"
+        messages={panelMessages}
+        thinking={AIIsTyping}
+        botAvatar={profileImage}
+        onClose={() => setIsDetailOpen(false)}
+        inputValue={input}
+        onInputChange={setInput}
+        onInputFocus={handleInputFocus}
+        onInputBlur={exitZoom}
+        onSend={sendMessage}
+        inputConfigured={configured}
+        inputDisabled={AIIsTyping}
+      />
       <style>{`
         @keyframes nanaDot {
           0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }

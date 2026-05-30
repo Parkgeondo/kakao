@@ -6,6 +6,8 @@
  */
 import React, { useState } from 'react'
 import { ChatRoom } from '../types'
+import ChatDetailPanel, { PanelMessage } from '../components/ChatDetailPanel'
+import roomBotAvatar from '../components/graphic/profile2.png'
 import SearchIcon from '../components/icons/header/search.svg'
 import PluseIcon from '../components/icons/header/plus.svg'
 import AlarmIcon from '../components/icons/header/alarm.svg'
@@ -13,6 +15,35 @@ import PlusPersonIcon from '../components/icons/header/plus_person.svg'
 import SearchPeopleIcon from '../components/icons/header/search_person.svg'
 import ChatListProfileIcon from '../components/graphic/chatList_Profile.png'
 import ChatListBannerImage from '../components/graphic/ad_2.png'
+
+import KakaoIcon from '../components/graphic/kakao.png'
+
+// ── 방별 mock 메시지 ──────────────────────────────────────────────────────────
+
+function getMockMessages(_roomId: string): PanelMessage[] {
+  // 실제 구현에서는 roomId 별로 다른 메시지를 반환
+  const base = Date.now()
+  return [
+    {
+      id: 'm1',
+      type: 'bot',
+      text: '제주 동문시장에 대해 자세히 알려드리겠습니다. 제주 동문시장은 1945년 광복 직후 자연발생적으로 형성된 상설시장입니다.',
+      createdAt: base - 1000 * 60 * 60 * 24 * 2,
+    },
+    {
+      id: 'm2',
+      type: 'user',
+      text: '근처 맛집도 추천해줄 수 있어?',
+      createdAt: base - 1000 * 60 * 60 * 24 * 2 + 60000,
+    },
+    {
+      id: 'm3',
+      type: 'bot',
+      text: '동문시장 내부에 유명한 흑돼지 거리와 회센터가 있습니다. 시장 주변으로는 객주리조림, 오메기떡 등 향토음식점들이 모여 있어요.',
+      createdAt: base - 1000 * 60 * 60 * 24 * 2 + 120000,
+    },
+  ]
+}
 
 // ── Mock 데이터 ────────────────────────────────────────────────────────────────
 
@@ -26,6 +57,42 @@ const MOCK_ROOMS: ChatRoom[] = [
     unread: 0,
     online: false,
   },
+  {
+    id: '2',
+    name: '주말 캠핑 준비',
+    avatar: '⛺',
+    lastMessage: '체크리스트에 텐트랑 버너 넣어뒀어요. 날씨는 토요일 오후에 맑을 예정이에요.',
+    timestamp: '오후 3:24',
+    unread: 2,
+    online: true,
+  },
+  {
+    id: '3',
+    name: '부산 맛집 투어',
+    avatar: '🍜',
+    lastMessage: '광안리 근처 해산물 맛집 3곳 정리해 드릴게요. 예약 가능한 곳 위주로요.',
+    timestamp: '어제',
+    unread: 0,
+    online: false,
+  },
+  {
+    id: '4',
+    name: '출근 루틴',
+    avatar: '☕',
+    lastMessage: '내일 7시 20분 알람으로 맞춰 둘까요? 지하철 2호선은 7시 40분쯤 여유 있어요.',
+    timestamp: '오전 8:12',
+    unread: 1,
+    online: true,
+  },
+  {
+    id: '5',
+    name: '가족 여행 — 강릉',
+    avatar: '🏖️',
+    lastMessage: '경포대 근처 숙소 후보 2곳 비교표 보내드렸어요. 주차 가능 여부도 표시했습니다.',
+    timestamp: '3일 전',
+    unread: 0,
+    online: false,
+  }
 ]
 
 interface Friend {
@@ -39,20 +106,40 @@ const MOCK_FRIENDS: Friend[] = [
   { id: 'f1', name: 'Jutta', nickname: '엠마', emoji: '🐰' },
 ]
 
-// ── Props ──────────────────────────────────────────────────────────────────────
-
-interface Props {
-  onSelectRoom: (room: ChatRoom) => void
-}
+// ── Props (없음) ──────────────────────────────────────────────────────────────
 
 type TopTab = 'chat' | 'friends'
 type FriendTab = 'mutual' | 'recommend'
 
 // ── 컴포넌트 ──────────────────────────────────────────────────────────────────
 
-export default function ChatRoomListScreen({ onSelectRoom }: Props) {
+export default function ChatRoomListScreen() {
   const [topTab, setTopTab] = useState<TopTab>('chat')
   const [friendTab, setFriendTab] = useState<FriendTab>('recommend')
+  // 패널 상태: 선택된 방 + 그 방의 메시지 + 로컬 input
+  const [panelRoom, setPanelRoom] = useState<ChatRoom | null>(null)
+  const [panelMessages, setPanelMessages] = useState<PanelMessage[]>([])
+  const [panelInput, setPanelInput] = useState('')
+
+  const openRoom = (room: ChatRoom) => {
+    setPanelRoom(room)
+    setPanelMessages(getMockMessages(room.id))
+    setPanelInput('')
+  }
+
+  const closeRoom = () => {
+    setPanelRoom(null)
+  }
+
+  const sendPanelMessage = () => {
+    const text = panelInput.trim()
+    if (!text) return
+    setPanelMessages((prev) => [
+      ...prev,
+      { id: `u-${Date.now()}`, type: 'user', text, createdAt: Date.now() },
+    ])
+    setPanelInput('')
+  }
 
   return (
     <div style={s.container}>
@@ -105,7 +192,7 @@ export default function ChatRoomListScreen({ onSelectRoom }: Props) {
 
       {/* ── 본문 ─────────────────────────────────── */}
       {topTab === 'chat' ? (
-        <ChatTab rooms={MOCK_ROOMS} onSelectRoom={onSelectRoom} />
+        <ChatTab rooms={MOCK_ROOMS} onSelectRoom={openRoom} />
       ) : (
         <FriendsTab
           activeTab={friendTab}
@@ -113,6 +200,18 @@ export default function ChatRoomListScreen({ onSelectRoom }: Props) {
           friends={MOCK_FRIENDS}
         />
       )}
+
+      {/* 채팅 내역 슬라이드 패널 — BottomNav 위로 덮어씀 */}
+      <ChatDetailPanel
+        isOpen={!!panelRoom}
+        title={panelRoom?.name ?? ''}
+        messages={panelMessages}
+        botAvatar={roomBotAvatar}
+        onClose={closeRoom}
+        inputValue={panelInput}
+        onInputChange={setPanelInput}
+        onSend={sendPanelMessage}
+      />
     </div>
   )
 }
@@ -228,8 +327,7 @@ function FriendsTab({
               title="카톡 친구 목록 보기"
               subtitle="함께할 친구를 더 찾아보세요."
               buttonLabel="목록 보기"
-              icon="💬"
-              iconBg="#FEE500"
+              icon={<img src={KakaoIcon} style={{ width: 22, height: 22 }} alt="search people" />}
             />
             <ActionCard
               title="친구 초대하기"
@@ -255,7 +353,7 @@ function ActionCard({
   title: string
   subtitle: string
   buttonLabel: string
-  icon?: string
+  icon?: React.ReactNode
   iconBg?: string
 }) {
   return (
@@ -329,8 +427,8 @@ const s: Record<string, React.CSSProperties> = {
   roomTime: { color: '#9aa5b8', fontSize: 12, flexShrink: 0, fontWeight: 500 },
   lastMsg: { color: '#6b7280', fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', lineHeight: 1.4 },
   subTabs: { display: 'flex', position: 'relative' },
-  subTabActive: { flex: 1, background: 'none', border: 'none', padding: '12px 0', color: '#1a1a1a', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' },
-  subTabInactive: { flex: 1, background: 'none', border: 'none', padding: '12px 0', color: '#9aa5b8', fontSize: 15, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' },
+  subTabActive: { flex: 1, background: 'none', border: 'none', padding: '12px 0px 0px 0px', color: '#1a1a1a', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' },
+  subTabInactive: { flex: 1, background: 'none', border: 'none', padding: '12px 0px 0px 0px', color: '#9aa5b8', fontSize: 15, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' },
   subTabCount: { color: '#1a1a1a', fontWeight: 700, marginLeft: 2 },
   subTabDivider: { position: 'relative', height: 2, backgroundColor: '#e8eaf0', marginTop: -1 },
   subTabUnderline: { position: 'absolute', top: 0, width: '50%', height: 2, backgroundColor: '#1a1a1a', transition: 'left 0.22s cubic-bezier(0.22, 1, 0.36, 1)' },
@@ -347,4 +445,5 @@ const s: Record<string, React.CSSProperties> = {
   actionTitle: { color: '#1a1a1a', fontSize: 15, fontWeight: 700, letterSpacing: -0.2 },
   actionSubtitle: { color: '#6b7280', fontSize: 13, fontWeight: 500 },
   actionButton: { background: '#1a1a1a', color: '#ffffff', border: 'none', borderRadius: 22, padding: '10px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, WebkitTapHighlightColor: 'transparent' },
+  icon: { width: 30, height: 30 },
 }

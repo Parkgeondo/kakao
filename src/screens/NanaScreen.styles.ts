@@ -3,7 +3,6 @@
  * React.CSSProperties 타입의 객체로 관리하여 타입 안전성을 확보함
  */
 import React from 'react'
-import nameTagIcon from '../components/backgroundImage/name.svg'
 
 export const nanaStyles: Record<string, React.CSSProperties> = {
   // ── 레이아웃 ─────────────────────────────────────────────────────────────────
@@ -108,7 +107,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     top: -18,
     width: 86,
     height: 37,
-    backgroundImage: `url(${nameTagIcon})`,
     backgroundRepeat: 'no-repeat',
     backgroundSize: 'contain',
     transform: 'rotate(-5deg)',
