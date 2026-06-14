@@ -11,8 +11,7 @@
  *   playToSchedule()      — 인트로 "to schedule" 애니메이션 1회 재생
  */
 import React, { forwardRef, useImperativeHandle, useRef, useState, Suspense } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
+import { Canvas, useThree } from '@react-three/fiber'
 import { useGLTF, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { KananaModel } from './kanana/KananaModel'
@@ -46,7 +45,22 @@ function KananaScene({
   onIntroBubbleClick:   () => void
   showDialog:           boolean
 }) {
+  const { camera } = useThree()
   const controlsRef = useRef<any>(null)
+
+  // OrbitControls 제거 후의 가짜 컨트롤:
+  //  - target: 카메라가 바라볼 점 (KananaModel 의 setup/useFrame 에서 갱신)
+  //  - update(): camera.lookAt(target) 로 카메라 시선 적용
+  // 첫 렌더 시점에 동기 초기화 → KananaModel.useEffect 보다 먼저 준비됨
+  if (!controlsRef.current) {
+    const target = new THREE.Vector3(0, 1, 0)
+    controlsRef.current = {
+      target,
+      update: () => camera.lookAt(target),
+    }
+    camera.lookAt(target)
+  }
+
   // KananaModel ↔ FloorTexture 간 캐릭터 위치·크기 공유용 ref
   const sharedRef   = useRef<SharedState>({
     charPos: new THREE.Vector2(0, 0),
@@ -95,13 +109,7 @@ function KananaScene({
         {/* 캐릭터 주변 원형 노출 바닥 텍스처 */}
         <FloorTexture sharedRef={sharedRef} />
       </Suspense>
-
-      <OrbitControls
-        ref={controlsRef}
-        enableDamping
-        dampingFactor={0.08}
-        target={[0, 1, 0]}
-      />
+      {/* OrbitControls 제거됨 — 위쪽 controlsRef 가 camera.lookAt(target) 만 흉내냄 */}
     </>
   )
 }
@@ -114,7 +122,9 @@ const KananaViewer = forwardRef<KananaViewerHandle, {
   showIntroBubble: boolean
   onIntroBubbleClick: () => void
   showDialog: boolean
-}>(({ showIntroBubble, onIntroBubbleClick, showDialog }, ref) => {
+  /** Canvas 의 raycaster 가 아무 메쉬도 못 잡았을 때 호출 (빈 캐릭터 영역 클릭) */
+  onPointerMissed?: () => void
+}>(({ showIntroBubble, onIntroBubbleClick, showDialog, onPointerMissed }, ref) => {
   // 애니메이션 콜백 ref (KananaModel이 마운트 후 할당)
   const toScheduleNotifyRef  = useRef<(() => void) | null>(null)
   // 상태 ref (useFrame에서 즉시 읽기용) + state (React 렌더 트리거용)
@@ -149,6 +159,7 @@ const KananaViewer = forwardRef<KananaViewerHandle, {
           gl.toneMappingExposure = 0.2
           gl.outputColorSpace    = THREE.SRGBColorSpace
         }}
+        onPointerMissed={onPointerMissed}
         style={{ width: '100%', height: '100%' }}
       >
         <KananaScene

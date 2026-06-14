@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(dir \"D:\\\\카나나프로젝트_2\" /b)",
-      "Bash(npx tsc *)"
+      "Bash(npx tsc *)",
+      "Bash(claude plugin *)"
     ]
   }
 }

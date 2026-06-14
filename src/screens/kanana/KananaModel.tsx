@@ -98,8 +98,12 @@ export function KananaModel({
     toSchedule:  THREE.AnimationAction | null
     scheduling:  THREE.AnimationAction | null
     schedToIdle: THREE.AnimationAction | null
+    hi:         THREE.AnimationAction | null
+    touch:      THREE.AnimationAction | null
     current:     THREE.AnimationAction | null
-  }>({ idle: null, walk: null, toListen: null, listen: null, thinking: null, toSchedule: null, scheduling: null, schedToIdle: null, current: null })
+  }>({ idle: null, walk: null, toListen: null, listen: null, thinking: null, toSchedule: null, scheduling: null, schedToIdle: null, hi: null, touch: null, current: null })
+  // one-shot 애니메이션 추적 ('hi' 첫 인사, 'touch' 클릭 반응) — 끝나면 idle 로 복귀
+  const oneShotRef = useRef<'hi' | 'touch' | null>(null)
 
   const behavior = useRef<{
     mode:         Mode
@@ -278,13 +282,43 @@ export function KananaModel({
     const toSchedule  = actions['to schedule']        ?? null
     const scheduling  = actions['scheduling']         ?? null
     const schedToIdle = actions['scheduling to idle'] ?? null
+    // 새 one-shot 클립: 정확한 이름 우선, 없으면 토큰 단위 일치
+    // 토큰 매칭은 "Armature|hi", "hi.001", "Hi_anim" 같은 변형을 잡되,
+    // "thinking" 같은 단순 부분문자열 일치는 피한다 (이전 버그: 'hi' 가 t-hi-nking 매칭)
+    const allKeys = Object.keys(actions)
+    const findClip = (keyword: string): THREE.AnimationAction | null => {
+      const kw = keyword.toLowerCase()
+      const exact = allKeys.find((k) => k.toLowerCase() === kw)
+      if (exact) return actions[exact] ?? null
+      const tokenMatch = allKeys.find((k) => {
+        const tokens = k.toLowerCase().split(/[|._\-\s]+/)
+        return tokens.includes(kw)
+      })
+      return tokenMatch ? actions[tokenMatch] ?? null : null
+    }
+    const hi    = findClip('hi')
+    const touch = findClip('touch')
 
-    animRef.current = { idle, walk, toListen, listen, thinking, toSchedule, scheduling, schedToIdle, current: null }
+    animRef.current = {
+      idle, walk, toListen, listen, thinking,
+      toSchedule, scheduling, schedToIdle,
+      hi, touch, current: null,
+    }
 
-    if (!idle) console.warn('[Anim] Idle clip not found. Available:', Object.keys(actions))
-    if (!walk) console.warn('[Anim] walking clip not found. Available:', Object.keys(actions))
+    // 항상 사용 가능한 클립 목록 출력 — 이름이 다르면 여기서 확인
+    console.log('[Anim] Available clips:', Object.keys(actions))
+    if (!idle) console.warn('[Anim] Idle clip not found.')
+    if (!walk) console.warn('[Anim] walking clip not found.')
+    if (!hi)    console.warn('[Anim] hi clip not found — 첫 인사 비활성')
+    if (!touch) console.warn('[Anim] touch clip not found — 클릭 반응 비활성')
 
-    crossfade(idle, true, 0)
+    // 첫 진입: hi 가 있으면 인사 애니메이션 1회 후 idle 복귀, 없으면 그냥 idle
+    if (hi) {
+      oneShotRef.current = 'hi'
+      crossfade(hi, false, 0)
+    } else {
+      crossfade(idle, true, 0)
+    }
     behavior.current.mode = 'idle'
     behavior.current.nextActionAt = performance.now() + 1500
 
@@ -301,9 +335,23 @@ export function KananaModel({
 
     // to schedule 가 끝나면 scheduling 을 무한 반복.
     // scheduling 종료는 talkingActive=false useEffect 가 schedToIdle 로 전환한다.
+    // hi / touch 같은 one-shot 도 finished 시 idle 로 복귀.
     const onFinished = (e: THREE.Event) => {
       const ev = e as unknown as { action: THREE.AnimationAction }
       const r  = animRef.current
+
+      // one-shot (hi / touch) 종료 → idle 복귀
+      if (oneShotRef.current === 'hi' && ev.action === r.hi) {
+        oneShotRef.current = null
+        crossfade(r.idle, true, 0.3)
+        return
+      }
+      if (oneShotRef.current === 'touch' && ev.action === r.touch) {
+        oneShotRef.current = null
+        crossfade(r.idle, true, 0.25)
+        return
+      }
+
       if (behavior.current.mode !== 'toSchedule') return
 
       if (ev.action === r.toSchedule) {
@@ -367,7 +415,8 @@ export function KananaModel({
     //   스케줄 시퀀스가 자연스럽게 끝나게 두고, 카메라 줌만 focusActiveRef 로 동작
     if (focusActiveRef.current !== prevFocus.current) {
       prevFocus.current = focusActiveRef.current
-      if (b.mode !== 'toSchedule') {
+      // one-shot (hi/touch) 진행 중에는 애니메이션 건드리지 않음 — 카메라 줌만 동작
+      if (b.mode !== 'toSchedule' && !oneShotRef.current) {
         if (focusActiveRef.current) {
           b.mode = 'idle'
           if (animRef.current.walk) crossfade(animRef.current.walk, true, 0.25)
@@ -415,8 +464,8 @@ export function KananaModel({
 
     // 2) 모드별 이동 로직
     if (b.mode === 'idle') {
-      // 포커스 중엔 걷기 시작 안 함
-      if (!focusActiveRef.current && animRef.current.walk && now >= b.nextActionAt) {
+      // 포커스 중·one-shot(hi/touch) 진행 중에는 새 walk 시작 안 함
+      if (!focusActiveRef.current && !oneShotRef.current && animRef.current.walk && now >= b.nextActionAt) {
         const angle  = Math.random() * Math.PI * 2
         const radius = walkRadius.current * (0.35 + Math.random() * 0.65)
         b.target.set(Math.cos(angle) * radius, Math.sin(angle) * radius)
@@ -501,7 +550,23 @@ export function KananaModel({
 
   return (
     <>
-      <primitive ref={groupRef} object={scene} />
+      <primitive
+        ref={groupRef}
+        object={scene}
+        onClick={(e: any) => {
+          console.log('[click] character mesh clicked', { hasTouch: !!animRef.current.touch, oneShot: oneShotRef.current })
+          e.stopPropagation?.()
+          const r = animRef.current
+          if (!r.touch) return
+          // 이미 hi 가 재생 중이면 무시 (인사 끝나면 idle 로 자연 복귀)
+          if (oneShotRef.current === 'hi') return
+          // 보행 중이었으면 즉시 멈춤 — 위치 이동 중단 + 잠시 idle 유지
+          behavior.current.mode = 'idle'
+          behavior.current.nextActionAt = performance.now() + 1500
+          oneShotRef.current = 'touch'
+          crossfade(r.touch, false, 0.15)
+        }}
+      />
 
       {/* 캐릭터 머리 위 말풍선 — thinking 상태일 때만 표시, 머리를 따라다님 */}
       <group ref={headAnchorRef}>

@@ -280,16 +280,20 @@ export default function NanaScreen() {
           showIntroBubble={showIntroBubble && !isInputFocused}
           onIntroBubbleClick={handleIntroBubbleClick}
           showDialog={showDialog}
+          onPointerMissed={exitZoom}
         />
       </div>
 
-      {/* 메인: 나나 대화창 */}
-      <div
-        style={s.mainBubbleArea}
-        onClick={(e) => { if (e.target === e.currentTarget) exitZoom() }}
-      >
+      {/* 메인: 나나 대화창. 본체는 pointer-events: none → Canvas raycaster 가 위로 통과. */}
+      {/* 자식 motion.div 들에만 pointerEvents: 'auto' 부여하여 클릭 가능하게 함. */}
+      {/* 빈 영역 클릭(=캐릭터 영역) 시 exitZoom 은 Canvas onPointerMissed 로 처리. */}
+      <div style={s.mainBubbleArea}>
         <AnimatePresence mode="popLayout">
-          <motion.div style={s.nanaRow} key="nana-row" layout>
+          <motion.div
+            style={{ ...s.nanaRow, pointerEvents: 'auto' }}
+            key="nana-row"
+            layout
+          >
             <button
               onClick={() => setIsDetailOpen(true)}
               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
@@ -305,6 +309,7 @@ export default function NanaScreen() {
               style={{
                 ...s.nanaWrap,
                 transformOrigin: 'center bottom',
+                pointerEvents: 'auto',
               }}
               variants={kananaDialogAnimation}
               initial="initial"
@@ -371,6 +376,7 @@ export default function NanaScreen() {
         inputConfigured={configured}
         inputDisabled={AIIsTyping}
       />
+
       <style>{`
         @keyframes nanaDot {
           0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }

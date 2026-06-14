@@ -83,6 +83,8 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     position: 'relative',
     zIndex: 1,
     order: 0,
+    // 본체는 클릭 통과 → 자식 motion.div 들에만 'auto' 적용
+    pointerEvents: 'none',
   },
   // ── 그리팅 말풍선 ────────────────────────────────────────────────────────────
   // ── 나나 말풍선 ──────────────────────────────────────────────────────────────
@@ -128,7 +130,6 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     overflowY: 'auto',
     overflowX: 'hidden',
     overscrollBehavior: 'contain',
-    position: 'relative',
   },
   nanaText: {
     color: '#2d3a55',
@@ -377,12 +378,13 @@ export const nanaStyles: Record<string, React.CSSProperties> = {
     marginTop: 4,
   },
   gradient: {
+    borderRadius: 16,
     pointerEvents: 'none',
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    background: 'linear-gradient(to bottom, rgb(255, 255, 255) 0%, rgba(255, 255, 255, 0) 25%, rgba(255, 255, 255, 0) 75%, rgb(255, 255, 255) 100%)',
+    background: 'linear-gradient(to bottom, rgb(255, 255, 255) 0%, rgba(255, 255, 255, 0) 50%, rgb(255, 255, 255) 100%)',
   },
 }

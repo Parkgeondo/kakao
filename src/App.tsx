@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import ChatRoomListScreen from './screens/ChatRoomListScreen'
 import SettingsScreen from './screens/SettingsScreen'
 import NanaScreen from './screens/NanaScreen'
@@ -18,6 +18,30 @@ const NAV_TABS: { id: Screen; label: string; icon: string; iconSelected: string 
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Screen>('nana')
+  const [kbdOpen, setKbdOpen] = useState(false)
+
+  // 모바일 가상 키보드 높이 추적 → CSS 변수 --kbd-h 로 노출 + state 로 BottomNav 숨김.
+  // content 의 paddingBottom = var(--kbd-h) 으로 input 이 키보드 위로 떠오름.
+  //
+  // 주의: visualViewport.scroll 이벤트는 모바일 URL 바 자동 숨김에도 발화함.
+  //      그래서 'scroll' 리스너는 제거하고 'resize' 만 사용.
+  //      또 URL 바 정도의 미세한 변화는 무시하기 위해 KBD_MIN(100px) 임계값 사용.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const KBD_MIN = 100 // URL 바 collapse(~50px)는 무시, 진짜 키보드만 잡음
+    const handler = () => {
+      const raw = window.innerHeight - vv.height - vv.offsetTop
+      const kbd = raw > KBD_MIN ? raw : 0
+      document.documentElement.style.setProperty('--kbd-h', `${kbd}px`)
+      setKbdOpen(kbd > 0)
+    }
+    vv.addEventListener('resize', handler)
+    handler()
+    return () => {
+      vv.removeEventListener('resize', handler)
+    }
+  }, [])
 
   // 모든 스크린을 항상 마운트하고 display 로 표시 토글.
   // 이유: NanaScreen 은 WebGL Canvas + GLB 로드 + 애니메이션 mixer 가 무겁고,
@@ -47,6 +71,8 @@ export default function App() {
         style={{
           ...s.bottomNav,
           borderTop: activeTab !== 'nana' ? '1px solid #F5F5F5' : undefined,
+          // 키보드가 떴을 때는 BottomNav 숨김
+          display: kbdOpen ? 'none' : 'flex',
         }}
       >
         {NAV_TABS.map((tab) => {
@@ -84,6 +110,9 @@ const s: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     minHeight: 0,
+    // 키보드 떴을 때 content 가 키보드 위까지로 줄어듦 → input 이 자동으로 위로 떠오름
+    paddingBottom: 'var(--kbd-h, 0px)',
+    boxSizing: 'border-box',
   },
   bottomNav: {
     display: 'flex',
