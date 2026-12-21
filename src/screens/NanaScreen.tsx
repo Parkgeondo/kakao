@@ -194,7 +194,7 @@ export default function NanaScreen() {
     }
     setMessages((prev) => [...prev, userMsg])
     setInput('')
-    setShowDialog(false)
+    exitZoom()
     setAIIsTyping(true)
 
     // 서버 주소 미설정 시 에러 안내

@@ -58,8 +58,8 @@ export const CAMERA_ZOOM_DAMPING   = 0.02
 // ── 포커스 시 머리/몸 회전 ──────────────────────────────────────────────────
 // 머리 본 이름 (이 모델은 DEF-spine 이 목 본)
 export const HEAD_BONE_NAME = 'DEF-spine'
-// 몸이 카메라 정면으로 "정렬됨" 임계값 (rad, 약 1.7도)
-export const BODY_ALIGN_EPS = 0.03
+// 마지막 글자를 읽고 난 뒤 눈을 맞추는 시간
+export const GAZE_HOLD_MS = 2000
 // 포커스 시 머리를 위로 살짝 들기 (X축 회전, 약 20도)
 // 방향이 반대(아래로 숙임)면 부호만 뒤집으면 됨
 export const HEAD_TILT_X = -Math.PI / 15
