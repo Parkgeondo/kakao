@@ -84,6 +84,8 @@ export function KananaModel({
   const headAnchorRef = useRef<THREE.Group>(null)
   // 얼굴 중심을 머리 본의 로컬 좌표로 보관해 고개 회전과 이동을 함께 추적한다.
   const faceRef = useRef<{ bone: THREE.Bone; center: THREE.Vector3; radius: number } | null>(null)
+  const bubbleReady = useRef(false)
+  const bubbleTarget = React.useMemo(() => new THREE.Vector3(), [])
   const bubblePoint = React.useMemo(() => new THREE.Vector3(), [])
   const bubblePosition = useCallback((object: THREE.Object3D, cam: THREE.Camera,
     size: { width: number; height: number }): [number, number] => {
@@ -210,6 +212,7 @@ export function KananaModel({
     sharedRef.current.ready  = true
 
     // GLTFLoader가 DEF-spine.003의 점을 제거한다. 포커스용 척추와 구분한다.
+    bubbleReady.current = false
     faceRef.current = null
     scene.traverse(obj => {
       if (!(obj instanceof THREE.SkinnedMesh) || !obj.name.startsWith('얼굴')) return
@@ -574,11 +577,23 @@ export function KananaModel({
       if (face) {
         face.bone.updateWorldMatrix(true, false)
         const world = face.bone.matrixWorld
-        anchor.position.copy(face.center).applyMatrix4(world)
+        bubbleTarget.copy(face.center).applyMatrix4(world)
         bubblePoint.set(0, 1, 0).applyQuaternion(camera.quaternion)
-        anchor.position.addScaledVector(bubblePoint, face.radius * world.getMaxScaleOnAxis())
+        bubbleTarget.addScaledVector(bubblePoint, face.radius * world.getMaxScaleOnAxis())
       } else {
-        anchor.position.set(g.position.x, sharedRef.current.maxDim, g.position.z)
+        bubbleTarget.set(g.position.x, sharedRef.current.maxDim, g.position.z)
+      }
+      // 프레임률에 관계없이 약 0.1초간 부드럽게 추적한다. 첫 화면과 탭 복귀 시엔 즉시 정렬한다.
+      if (!bubbleReady.current || rawDelta > 0.25) {
+        anchor.position.copy(bubbleTarget)
+        bubbleReady.current = true
+      } else {
+        const lag = Math.exp(-rawDelta / 0.105)
+        const size = sharedRef.current.maxDim
+        // 빠르게 고개를 들어도 꼬리가 머리에 닿지 않도록 아래쪽 지연 폭을 줄인다.
+        anchor.position.sub(bubbleTarget).multiplyScalar(lag).clampLength(0, size * 0.085)
+        anchor.position.y = Math.max(anchor.position.y, -size * 0.028)
+        anchor.position.add(bubbleTarget)
       }
       anchor.updateMatrixWorld()
     }
@@ -658,13 +673,20 @@ export function KananaModel({
           style={{ transform: 'translate(-50%, -90%)', cursor: 'pointer', pointerEvents: showIntroBubble ? 'auto' : 'none' }}
           zIndexRange={[30, 0]}
         >
-          <motion.div
+          <motion.button
+            type="button"
+            aria-label="나나의 일정 안내 보기"
+            disabled={!showIntroBubble || thinkingActive}
             onClick={onIntroBubbleClick}
             variants={exclamationMarkAnimation}
             initial="initial"
             animate={showIntroBubble ? 'initial' : 'exit'}
             exit="exit"
-            style={{ position: 'relative', width: 288 / 3, height: 274 / 3 }}
+            style={{
+              position: 'relative', width: 288 / 3, height: 274 / 3,
+              display: 'block', border: 0, padding: 0, background: 'transparent',
+              cursor: 'inherit', visibility: thinkingActive ? 'hidden' : 'visible',
+            }}
           >
             <img
               src={HEAD_BUBBLE_S_URL}
@@ -682,7 +704,7 @@ export function KananaModel({
               draggable={false}
               style={{ position: 'absolute', top: '14%', left: 'calc(50% - 8px)' }}
             />
-          </motion.div>
+          </motion.button>
         </Html>
       </group>
     </>

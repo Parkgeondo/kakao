@@ -171,7 +171,7 @@ export default function NanaScreen() {
     kananaRef.current?.playToSchedule()
     setTimeout(() => {
       applyTalking(true)
-      setMessages([{
+      setMessages(prev => [...prev, {
         id: `n-${Date.now()}`,
         type: 'nana',
         text: '오늘은 15시 잠실점에서 친구들과 약속이 있습니다. 선크림을 꼭 챙겨가세요!',
@@ -280,7 +280,7 @@ export default function NanaScreen() {
       <div style={s.characterArea}>
         <KananaViewer
           ref={kananaRef}
-          showIntroBubble={showIntroBubble && !isInputFocused}
+          showIntroBubble={showIntroBubble && !isInputFocused && !AIIsTyping && !showDialog && !isDetailOpen}
           onIntroBubbleClick={handleIntroBubbleClick}
           showDialog={showDialog}
           onPointerMissed={exitZoom}
