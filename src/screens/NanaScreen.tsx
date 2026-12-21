@@ -123,7 +123,7 @@ export default function NanaScreen() {
   const [showDialog, setShowDialog] = useState(false)            // 나나 대화창 표시 여부
   const listRef = useRef<HTMLDivElement>(null)                    // 메시지 목록 스크롤용
   const kananaRef = useRef<KananaViewerHandle>(null)             // 3D 캐릭터 제어 핸들
-  const configured = isGeminiConfigured()                        // API 키 설정 여부
+  const configured = isGeminiConfigured()                        // 서버 주소 설정 여부
 
   // 나나 말하기 on/off — 캐릭터 표정·카메라 줌 토글. 켜질 때 대화창을 연다.
   // 대화창은 텍스트 애니메이션이 끝나도 닫히지 않고, 입력창 blur 시에만 닫힌다.
@@ -155,7 +155,7 @@ export default function NanaScreen() {
   // 메인 화면에 표시할 마지막 나나 메시지
   const latestDisplay = [...messages]
     .reverse()
-    .find((m) => m.type === 'nana')
+    .find((m) => m.type === 'nana' || m.type === 'error')
 
   useEffect(() => {
     if (isDetailOpen && listRef.current) {
@@ -194,9 +194,10 @@ export default function NanaScreen() {
     }
     setMessages((prev) => [...prev, userMsg])
     setInput('')
+    setShowDialog(false)
     setAIIsTyping(true)
 
-    // API 키 미설정 시 에러 안내
+    // 서버 주소 미설정 시 에러 안내
     if (!configured) {
       setTimeout(() => {
         setMessages((prev) => [
@@ -205,10 +206,11 @@ export default function NanaScreen() {
             id: `e-${Date.now()}`,
             type: 'error',
             text:
-              'Gemini API 키가 설정되어 있지 않아요.\n.env 파일에 VITE_GEMINI_API_KEY를 추가하고 개발서버를 재시작해주세요.',
+              '나나 서버 연결을 준비하고 있어요. 잠시 후 다시 시도해 주세요.',
             createdAt: Date.now(),
           },
         ])
+        setShowDialog(true)
         setAIIsTyping(false)
       }, 400)
       return
@@ -227,13 +229,14 @@ export default function NanaScreen() {
         },
       ])
     } catch (err) {
+      setShowDialog(true)
       const errMsg = err instanceof Error ? err.message : String(err)
       setMessages((prev) => [
         ...prev,
         {
           id: `e-${Date.now()}`,
           type: 'error',
-          text: `메시지 전송 중 오류가 발생했어요: ${errMsg}`,
+          text: errMsg,
           createdAt: Date.now(),
         },
       ])
