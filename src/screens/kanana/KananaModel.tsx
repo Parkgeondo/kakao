@@ -20,7 +20,6 @@ import {
   CAMERA_FOLLOW_DAMPING,
   CAMERA_FOCUS_ZOOM,
   CAMERA_ZOOM_DAMPING,
-  HEAD_BUBBLE_HEIGHT,
   HEAD_BONE_NAME,
   BODY_ALIGN_EPS,
   HEAD_TILT_X,
@@ -83,7 +82,17 @@ export function KananaModel({
   const prevThinking  = useRef(false)
   const prevFocus     = useRef(false)
   const headAnchorRef = useRef<THREE.Group>(null)
-  const headTopY      = useRef(1)
+  // 얼굴 중심을 머리 본의 로컬 좌표로 보관해 고개 회전과 이동을 함께 추적한다.
+  const faceRef = useRef<{ bone: THREE.Bone; center: THREE.Vector3; radius: number } | null>(null)
+  const bubblePoint = React.useMemo(() => new THREE.Vector3(), [])
+  const bubblePosition = useCallback((object: THREE.Object3D, cam: THREE.Camera,
+    size: { width: number; height: number }): [number, number] => {
+    const p = bubblePoint.setFromMatrixPosition(object.matrixWorld).project(cam)
+    const x = (1 + p.x) * size.width / 2
+    const y = (1 - p.y) * size.height / 2 - 8
+    const edge = Math.min(64, size.width / 2)
+    return [THREE.MathUtils.clamp(x, edge, size.width - edge), Math.max(126, y)]
+  }, [bubblePoint])
   // 머리 본(DEF-spine) — focus 시 X축으로 약간 들어올리기 위해 직접 조작
   const headBoneRef   = useRef<THREE.Object3D | null>(null)
   const headLocalX    = useRef(0)
@@ -200,7 +209,24 @@ export function KananaModel({
     sharedRef.current.maxDim = maxDim
     sharedRef.current.ready  = true
 
-    headTopY.current = box.max.y + maxDim * HEAD_BUBBLE_HEIGHT
+    // GLTFLoader가 DEF-spine.003의 점을 제거한다. 포커스용 척추와 구분한다.
+    faceRef.current = null
+    scene.traverse(obj => {
+      if (!(obj instanceof THREE.SkinnedMesh) || !obj.name.startsWith('얼굴')) return
+      const index = obj.skeleton.bones.findIndex(b => b.name.replace('.', '') === 'DEF-spine003')
+      if (index < 0) return
+      obj.geometry.computeBoundingBox()
+      const bounds = obj.geometry.boundingBox!
+      const toBone = obj.skeleton.boneInverses[index].clone().multiply(obj.bindMatrix)
+      // 표정용 얇은 덮개도 얼굴 이름을 공유하므로 큰 머리 메시를 기준으로 삼는다.
+      const radius = bounds.getSize(new THREE.Vector3()).y * 0.55 * toBone.getMaxScaleOnAxis()
+      if (faceRef.current && faceRef.current.radius >= radius) return
+      faceRef.current = {
+        bone: obj.skeleton.bones[index],
+        center: bounds.getCenter(new THREE.Vector3()).applyMatrix4(toBone),
+        radius,
+      }
+    })
 
     if (controlsRef.current) {
       controlsRef.current.target.set(0, size.y * 0.5, 0)
@@ -500,12 +526,6 @@ export function KananaModel({
     g.position.z = baseOffset.current.z + b.pos.y
     sharedRef.current.charPos.set(g.position.x, g.position.z)
 
-    // 머리 위 말풍선 앵커를 캐릭터 머리 위치로 이동
-    const anchor = headAnchorRef.current
-    if (anchor) {
-      anchor.position.set(g.position.x, headTopY.current, g.position.z)
-    }
-
     // 4) 카메라가 캐릭터를 천천히 따라감 (X/Z 만, Y 고정)
     const ctrl = controlsRef.current
     if (ctrl) {
@@ -546,6 +566,22 @@ export function KananaModel({
 
       ctrl.update()
     }
+
+    // 얼굴 중심은 회전을 따라가고 높이만 화면 위쪽으로 띄워 꼬리가 얼굴을 가리지 않게 한다.
+    const anchor = headAnchorRef.current
+    if (anchor) {
+      const face = faceRef.current
+      if (face) {
+        face.bone.updateWorldMatrix(true, false)
+        const world = face.bone.matrixWorld
+        anchor.position.copy(face.center).applyMatrix4(world)
+        bubblePoint.set(0, 1, 0).applyQuaternion(camera.quaternion)
+        anchor.position.addScaledVector(bubblePoint, face.radius * world.getMaxScaleOnAxis())
+      } else {
+        anchor.position.set(g.position.x, sharedRef.current.maxDim, g.position.z)
+      }
+      anchor.updateMatrixWorld()
+    }
   })
 
   return (
@@ -571,7 +607,8 @@ export function KananaModel({
       {/* 캐릭터 머리 위 말풍선 — thinking 상태일 때만 표시, 머리를 따라다님 */}
       <group ref={headAnchorRef}>
         <Html
-          style={{ pointerEvents: 'none', transform: 'translate(-50%, 0%)' }}
+          calculatePosition={bubblePosition}
+          style={{ pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}
           zIndexRange={[20, 0]}
         >
           <motion.div
@@ -617,7 +654,8 @@ export function KananaModel({
 
         {/* 느낌표 이벤트 말풍선 — 머리 위를 따라다님. 클릭 시 스케줄 시퀀스 시작 */}
         <Html
-          style={{ transform: 'translate(-50%, -35%)', cursor: 'pointer' }}
+          calculatePosition={bubblePosition}
+          style={{ transform: 'translate(-50%, -90%)', cursor: 'pointer', pointerEvents: showIntroBubble ? 'auto' : 'none' }}
           zIndexRange={[30, 0]}
         >
           <motion.div
